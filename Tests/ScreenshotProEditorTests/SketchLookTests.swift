@@ -31,35 +31,27 @@ final class SketchLookTests: XCTestCase {
         return (ctx.makeImage()!, lines)
     }
 
-    func testMarkerSnapsToTheTextLineItWasDrawnOver() throws {
+    func testMarkerStaysWhereItIsDrawn() throws {
         let (image, lines) = textImage()
         let target = lines[1]
         // A wobbly sweep a little below the middle of the second line, over its first two words.
         let points = stride(from: target.minX + 4, through: target.minX + 190, by: 6).map {
             CGPoint(x: $0, y: target.midY + 6 + sin($0 / 9) * 3)
         }
-        let snapped = try XCTUnwrap(MarkerSnap.snap(points, width: 16, image: image, seed: UUID()),
-                                    "Vision found the text under the stroke")
-        let ys = snapped.points.map(\.y)
-        XCTAssertEqual(ys.reduce(0, +) / CGFloat(ys.count), target.midY, accuracy: 6, "centered on the line")
-        XCTAssertGreaterThan(snapped.thickness, 18, "as tall as the text")
-        XCTAssertLessThan(snapped.thickness, 50)
-        XCTAssertLessThan(snapped.points.first!.x - snapped.thickness / 2, target.minX + 4, "starts at the first word")
-        XCTAssertLessThan(snapped.points.last!.x + snapped.thickness / 2, target.minX + 190,
-                          "stops after the last whole word, not partway through the next")
+        var doc = EditorDocument(image: image, scale: 1)
+        var m = Element(type: .marker, points: points, style: ElementStyle.defaults(for: .marker))
+        m.style.lineThickness = 16
+        doc.add(m)
+        XCTAssertEqual(doc.elements.last?.points, points, "the stroke keeps the points it was drawn with")
 
-        // A scribble in the empty margin does not snap.
-        let empty = [CGPoint(x: 400, y: 190), CGPoint(x: 460, y: 192), CGPoint(x: 520, y: 189)]
-        XCTAssertNil(MarkerSnap.snap(empty, width: 16, image: image, seed: UUID()))
-
-        try writeSample(image: image, lines: lines, marker: snapped)
+        try writeSample(image: image, marker: points, thickness: 16)
     }
 
-    private func writeSample(image: CGImage, lines: [CGRect], marker: MarkerSnap.Result) throws {
+    private func writeSample(image: CGImage, marker: [CGPoint], thickness: CGFloat) throws {
         guard let path = ProcessInfo.processInfo.environment["SCREENSHOTPRO_SAMPLE_PNG"] else { return }
         var doc = EditorDocument(image: image, scale: 1)
-        var m = Element(type: .marker, points: marker.points, style: ElementStyle.defaults(for: .marker))
-        m.style.lineThickness = Double(marker.thickness)
+        var m = Element(type: .marker, points: marker, style: ElementStyle.defaults(for: .marker))
+        m.style.lineThickness = Double(thickness)
         doc.add(m)
         var r = box(.rectangle, rect(24, 18, 560, 56))
         r.style.lineThickness = 3

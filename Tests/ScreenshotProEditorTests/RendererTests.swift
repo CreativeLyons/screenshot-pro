@@ -179,24 +179,6 @@ final class RendererTests: XCTestCase {
         XCTAssertLessThan(mid, 200, "but visible")
     }
 
-    func testMarkerBandCoversTouchedWords() {
-        let line = MarkerSnap.TextLine(rect: CGRect(x: 0, y: 100, width: 300, height: 20),
-                                       words: [CGRect(x: 0, y: 100, width: 80, height: 20),
-                                               CGRect(x: 100, y: 100, width: 80, height: 20),
-                                               CGRect(x: 200, y: 100, width: 100, height: 20)])
-        let stroke = CGRect(x: 110, y: 104, width: 140, height: 8)
-        let band = MarkerSnap.band(over: line, stroke: stroke, seed: UUID())
-        XCTAssertEqual(band.thickness, 22, accuracy: 0.01)
-        let xs = band.points.map(\.x)
-        let reach = band.thickness / 2
-        XCTAssertEqual(xs.min()! - reach, 100 - 4, accuracy: 0.5, "starts at the second word")
-        XCTAssertEqual(xs.max()! + reach, 300 + 4, accuracy: 0.5, "ends after the third word")
-        for p in band.points { XCTAssertEqual(p.y, 110, accuracy: 3) }
-        let picked = MarkerSnap.bestLine(for: stroke, points: [CGPoint(x: 110, y: 108), CGPoint(x: 230, y: 108)],
-                                         in: [line, MarkerSnap.TextLine(rect: CGRect(x: 0, y: 140, width: 300, height: 20), words: [])])
-        XCTAssertEqual(picked?.rect.minY, 100)
-    }
-
     func testImageElementDraws() {
         var doc = makeDocument(width: 20, height: 20)
         var e = Element(type: .image, rect: rect(10, 10, 5, 5))

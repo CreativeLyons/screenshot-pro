@@ -11,7 +11,7 @@ enum DestinationIcons {
         let draw: ((CGFloat) -> Void)?
         switch id {
         case DestinationID.clipboard: draw = clipboard
-        case DestinationID.file: draw = floppy
+        case DestinationID.file, DestinationID.saveAs: draw = floppy
         case DestinationID.ocr: draw = scannedPage
         case DestinationID.editor: draw = markerCup
         default: draw = nil

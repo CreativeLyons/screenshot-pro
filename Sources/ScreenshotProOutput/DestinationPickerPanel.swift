@@ -27,7 +27,7 @@ final class DestinationPickerController: NSObject, NSWindowDelegate, NSDraggingS
     /// The big buttons, in order; the first is the default (Return). Short labels by id.
     static let primary: [(id: String, label: String)] = [
         (DestinationID.clipboard, "Copy"),
-        (DestinationID.file, "Save"),
+        (DestinationID.saveAs, "Save"),
         (DestinationID.ocr, "Copy Text"),
         (DestinationID.editor, "Edit"),
     ]

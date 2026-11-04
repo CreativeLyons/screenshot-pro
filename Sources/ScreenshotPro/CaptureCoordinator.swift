@@ -72,6 +72,12 @@ final class CaptureCoordinator {
         if mode.needsScreenRecording {
             // Saved in the background; the picker does not wait for it.
             Task { await CaptureHistory.shared.add(capture) }
+            if store.settings.autoCopyToClipboard {
+                // Straight away and silently: on the clipboard even if the picker is dismissed.
+                do { try ClipboardDestination.copy(capture, to: .general) } catch {
+                    showError(error, title: "Copy to Clipboard failed")
+                }
+            }
         }
         await deliver(capture)
     }
@@ -152,7 +158,6 @@ final class CaptureCoordinator {
         } else {
             ids = defaults
         }
-        if settings.alwaysCopyToClipboard { ids.append(DestinationID.clipboard) }
         if settings.alwaysSaveToFolder { ids.append(DestinationID.file) }
 
         var seen = Set<String>()

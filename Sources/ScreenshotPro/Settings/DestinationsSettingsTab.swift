@@ -38,7 +38,7 @@ struct DestinationsSettingsTab: View {
             .disabled(store.settings.askForDestination)
 
             Section("Always") {
-                Toggle("Copy every capture to the clipboard", isOn: $store.settings.alwaysCopyToClipboard)
+                Toggle("Copy every screenshot to the clipboard automatically", isOn: $store.settings.autoCopyToClipboard)
                 Toggle("Save every capture to the output folder", isOn: $store.settings.alwaysSaveToFolder)
             }
         }
@@ -60,7 +60,7 @@ struct DestinationsSettingsTab: View {
         store.restore { s, d in
             s.askForDestination = d.askForDestination
             s.defaultDestinations = d.defaultDestinations
-            s.alwaysCopyToClipboard = d.alwaysCopyToClipboard
+            s.autoCopyToClipboard = d.autoCopyToClipboard
             s.alwaysSaveToFolder = d.alwaysSaveToFolder
         }
     }

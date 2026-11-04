@@ -129,8 +129,9 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     public var askForDestination = true
     /// Destinations (by id) used when not asking. Runs all of them; the editor last.
     public var defaultDestinations: [String] = ["editor"]
-    /// Additionally copy every capture to the clipboard.
-    public var alwaysCopyToClipboard = false
+    /// Copy every screenshot to the clipboard as soon as it is taken, before any destination.
+    /// (Replaces the old "alwaysCopyToClipboard" key, which defaulted to off.)
+    public var autoCopyToClipboard = true
     /// Additionally save every capture to the output folder.
     public var alwaysSaveToFolder = false
     /// Screen captures kept in the screenshot filmstrip (0 = keep none).
@@ -218,7 +219,7 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
         read("lastRegion", \.lastRegion)
         read("askForDestination", \.askForDestination)
         read("defaultDestinations", \.defaultDestinations)
-        read("alwaysCopyToClipboard", \.alwaysCopyToClipboard)
+        read("autoCopyToClipboard", \.autoCopyToClipboard)
         read("alwaysSaveToFolder", \.alwaysSaveToFolder)
         read("historyLimit", \.historyLimit)
         read("historyStripSize", \.historyStripSize)
