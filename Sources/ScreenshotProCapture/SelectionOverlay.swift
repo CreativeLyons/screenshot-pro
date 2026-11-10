@@ -90,7 +90,7 @@ final class SelectionOverlay: OverlayInputHandler {
         }
         activateIfSafe()
         focusPanel(under: state.cursor)
-        NSCursor.crosshair.push()
+        state.mode.cursor.push()
         keys.start([.escape, .enter, .keypadEnter, .space]) { [weak self] key in self?.handleGrabbed(key) }
         modifierTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pollModifiers() }
@@ -228,7 +228,7 @@ final class SelectionOverlay: OverlayInputHandler {
         // Reclaim key focus whenever the pointer moves (cooperative activation can leave it
         // with the previous app).
         focusPanel(under: point)
-        NSCursor.crosshair.set()
+        state.mode.cursor.set()
         redraw()
     }
 
@@ -320,6 +320,7 @@ final class SelectionOverlay: OverlayInputHandler {
                 state.mode = state.mode == .region ? .window : .region
                 anchor = nil
                 redraw()
+                state.mode.cursor.set()
             }
         }
     }

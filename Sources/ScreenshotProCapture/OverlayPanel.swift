@@ -72,6 +72,8 @@ final class OverlayView: NSView {
     private let hintLabel: LabelLayer
     private let magnifier: MagnifierLayer
     private var trackingArea: NSTrackingArea?
+    /// The mode last applied, which picks the cursor.
+    private var mode: OverlayState.Mode = .region
 
     private static let accent = CGColor(srgbRed: 0.24, green: 0.80, blue: 0.40, alpha: 0.9)
     private static let crosshairColor = CGColor(srgbRed: 0.24, green: 0.80, blue: 0.40, alpha: 0.45)
@@ -121,6 +123,10 @@ final class OverlayView: NSView {
 
     /// Lays out every layer for `state`. Floating parts appear only on the cursor's display.
     func apply(_ state: OverlayState) {
+        if state.mode != mode {
+            mode = state.mode
+            window?.invalidateCursorRects(for: self)
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -217,11 +223,11 @@ final class OverlayView: NSView {
     }
 
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .crosshair)
+        addCursorRect(bounds, cursor: mode.cursor)
     }
 
     override func cursorUpdate(with event: NSEvent) {
-        NSCursor.crosshair.set()
+        mode.cursor.set()
     }
 
     private func quartzLocation(of event: NSEvent) -> CGPoint {

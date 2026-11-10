@@ -175,14 +175,11 @@ extension EditorWindowController: NSMenuItemValidation {
     }
 
     @objc func editorCopyImage(_ sender: Any?) {
-        guard let image = flattenedImage(), let png = PNGCoding.encode(image) else { return }
-        let item = NSPasteboardItem()
-        item.setData(png, forType: .png)
-        let ns = NSImage(cgImage: image, size: CGSize(width: CGFloat(image.width) / doc.scale,
-                                                      height: CGFloat(image.height) / doc.scale))
-        if let tiff = ns.tiffRepresentation { item.setData(tiff, forType: .tiff) }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects([item])
+        guard let image = flattenedImage() else { return }
+        do { try ClipboardDestination.copy(image, scale: doc.scale, to: .general) } catch {
+            showMessage("Copy failed")
+            return
+        }
         showMessage("Image copied to the clipboard")
     }
 

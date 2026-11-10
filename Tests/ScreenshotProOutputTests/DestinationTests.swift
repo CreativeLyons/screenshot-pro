@@ -118,22 +118,18 @@ final class DestinationTests: XCTestCase {
 
     // MARK: Clipboard
 
-    func testClipboardHasPNGAndTIFFAtPointSize() throws {
+    func testClipboardHasOnlyPNGAtPointSize() throws {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("ScreenshotProOutputTests-\(UUID().uuidString)"))
         defer { pasteboard.releaseGlobally() }
         let capture = Capture(image: makeImage(width: 40, height: 20), details: CaptureDetails(mode: .region, scale: 2))
         try ClipboardDestination.copy(capture, to: pasteboard)
 
-        let types = pasteboard.types ?? []
-        XCTAssertTrue(types.contains(.png))
-        XCTAssertTrue(types.contains(.tiff))
+        XCTAssertEqual(pasteboard.pasteboardItems?.count, 1)
+        XCTAssertEqual(pasteboard.pasteboardItems?.first?.types, [.png])
         let png = try XCTUnwrap(pasteboard.data(forType: .png))
         XCTAssertEqual(NSBitmapImageRep(data: png)?.pixelsWide, 40)
         let image = try XCTUnwrap(NSImage(pasteboard: pasteboard))
         XCTAssertEqual(image.size, CGSize(width: 20, height: 10))
-        let tiffRep = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(pasteboard.data(forType: .tiff))))
-        XCTAssertEqual(tiffRep.pixelsWide, 40)
-        XCTAssertEqual(tiffRep.size, CGSize(width: 20, height: 10))
     }
 
     // MARK: OCR

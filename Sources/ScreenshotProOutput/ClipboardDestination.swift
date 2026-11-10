@@ -1,8 +1,9 @@
 import AppKit
 import ScreenshotProCore
 
-/// "Copy to Clipboard": PNG and TIFF on the general pasteboard, sized in points so it pastes at
-/// true size.
+/// "Copy to Clipboard": a single PNG on the general pasteboard, tagged with its dpi so it pastes
+/// at true size. PNG only, the same as the macOS screenshot tool: an extra uncompressed TIFF
+/// (tens of MB for a Retina capture) stops Universal Clipboard handing the image to an iPhone.
 @MainActor
 public final class ClipboardDestination: CaptureDestination {
     public let id = DestinationID.clipboard
@@ -17,19 +18,16 @@ public final class ClipboardDestination: CaptureDestination {
         return .exported(url: nil, message: "Copied to the clipboard")
     }
 
-    /// Replaces the contents of `pasteboard` with the capture as PNG and TIFF.
+    /// Replaces the contents of `pasteboard` with the capture as PNG.
     public static func copy(_ capture: Capture, to pasteboard: NSPasteboard) throws {
-        let png = try ImageEncoder.data(for: capture.image, format: .png, scale: capture.details.scale)
-        let rep = NSBitmapImageRep(cgImage: capture.image)
-        rep.size = capture.pointSize
-        guard let tiff = rep.tiffRepresentation else {
-            throw ScreenshotProError.writeFailed("could not create TIFF data for the clipboard")
-        }
-        let item = NSPasteboardItem()
-        item.setData(png, forType: .png)
-        item.setData(tiff, forType: .tiff)
+        try copy(capture.image, scale: capture.details.scale, to: pasteboard)
+    }
+
+    /// Replaces the contents of `pasteboard` with `image` as a PNG whose dpi matches `scale`.
+    public static func copy(_ image: CGImage, scale: CGFloat, to pasteboard: NSPasteboard) throws {
+        let png = try ImageEncoder.data(for: image, format: .png, scale: scale)
         pasteboard.clearContents()
-        guard pasteboard.writeObjects([item]) else {
+        guard pasteboard.setData(png, forType: .png) else {
             throw ScreenshotProError.writeFailed("the clipboard refused the image")
         }
     }
