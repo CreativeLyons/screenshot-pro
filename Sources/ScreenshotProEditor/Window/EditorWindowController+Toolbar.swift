@@ -32,14 +32,19 @@ extension EditorWindowController: NSToolbarDelegate, NSToolbarItemValidation {
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         func button(_ label: String, _ symbol: String, _ action: Selector) -> NSToolbarItem {
-            let item = NSToolbarItem(itemIdentifier: id)
+            // A real button view, not a borderless item image, so it shows hover and press.
+            let item = ValidatedToolbarItem(itemIdentifier: id)
             item.label = label
             item.paletteLabel = label
             item.toolTip = label
-            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
-            item.target = self
-            item.action = action
-            item.isBordered = false
+            let b = ToolbarIconButton(symbol: symbol, label: label, target: self, action: action)
+            b.toolTip = label
+            item.view = b
+            item.validator = { [weak self] in self?.validate(action: action) ?? false }
+            let menuItem = NSMenuItem(title: label, action: action, keyEquivalent: "")
+            menuItem.target = self
+            menuItem.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+            item.menuFormRepresentation = menuItem
             return item
         }
         switch id {
@@ -74,5 +79,18 @@ extension EditorWindowController: NSToolbarDelegate, NSToolbarItemValidation {
     func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
         guard let action = item.action else { return true }
         return validate(action: action)
+    }
+}
+
+/// A toolbar item whose view is a button: NSToolbar does not run action validation for view
+/// items, so this asks `validator` and enables or dims the button itself.
+@MainActor
+final class ValidatedToolbarItem: NSToolbarItem {
+    var validator: (() -> Bool)?
+
+    override func validate() {
+        let enabled = validator?() ?? true
+        isEnabled = enabled
+        (view as? NSControl)?.isEnabled = enabled
     }
 }

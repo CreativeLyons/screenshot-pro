@@ -89,9 +89,13 @@ extension EditorWindowController {
         }
     }
 
-    @objc func editorSave(_ sender: Any?) { Task { await save() } }
+    @objc func editorSave(_ sender: Any?) {
+        Task { if await save() { (sender as? ToolbarIconButton)?.flashDone() } }
+    }
     @objc func editorSaveAs(_ sender: Any?) { Task { await export(to: DestinationID.saveAs) } }
-    @objc func editorCopyToClipboard(_ sender: Any?) { Task { await export(to: DestinationID.clipboard) } }
+    @objc func editorCopyToClipboard(_ sender: Any?) {
+        Task { if await export(to: DestinationID.clipboard) { (sender as? ToolbarIconButton)?.flashDone() } }
+    }
     @objc func editorPrint(_ sender: Any?) { Task { await export(to: DestinationID.printer) } }
     @objc func editorMail(_ sender: Any?) { Task { await export(to: DestinationID.mail) } }
     @objc func editorShare(_ sender: Any?) { Task { await export(to: DestinationID.share) } }

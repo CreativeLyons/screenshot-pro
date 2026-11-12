@@ -53,6 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("Screenshot Pro: Screen Recording permission is not granted yet")
         }
         LaunchAtLogin.shared.refresh()
+        // Loads Vision's text model now so the first "Copy Text" does not wait on it.
+        OCRDestination.warmUp()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

@@ -63,21 +63,27 @@ final class ToolsPalette: NSView {
     }
 }
 
-/// A flat toolbar icon: no bezel, a soft rounded wash on hover and a green one while active.
+/// A flat toolbar icon: no bezel, a soft rounded wash on hover, a darker one while pressed and
+/// a green one while active. `flashDone()` briefly swaps the icon for a green checkmark.
 @MainActor
 final class ToolbarIconButton: NSButton {
     static let size = NSSize(width: 30, height: 26)
+    static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
 
     var isActive = false { didSet { if isActive != oldValue { updateLook() } } }
     private var hovering = false { didSet { if hovering != oldValue { updateLook() } } }
+    private var pressed = false { didSet { if pressed != oldValue { updateLook() } } }
     private var tracking: NSTrackingArea?
+    private var baseImage: NSImage?
+    private var flashGeneration = 0
+    private var flashing = false
 
     init(symbol: String, label: String, target: AnyObject?, action: Selector) {
         super.init(frame: NSRect(origin: .zero, size: Self.size))
-        let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
         image = (NSImage(systemSymbolName: symbol, accessibilityDescription: label)
             ?? NSImage(systemSymbolName: "questionmark", accessibilityDescription: label)!)
-            .withSymbolConfiguration(config)
+            .withSymbolConfiguration(Self.symbolConfig)
+        baseImage = image
         imagePosition = .imageOnly
         isBordered = false
         bezelStyle = .regularSquare
@@ -97,7 +103,8 @@ final class ToolbarIconButton: NSButton {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
-        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInActiveApp], owner: self)
+        // Hover shows even while another app is in front, so the first click is not a guess.
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self)
         addTrackingArea(t)
         tracking = t
     }
@@ -105,18 +112,59 @@ final class ToolbarIconButton: NSButton {
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
 
+    /// One click both focuses the window and runs the button.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// NSButton calls this while the mouse is held down inside it.
+    override func highlight(_ flag: Bool) {
+        super.highlight(flag)
+        pressed = flag
+    }
+
+    override var isEnabled: Bool { didSet { updateLook() } }
+
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         updateLook()
     }
 
+    /// Swaps the icon for a green checkmark for a moment, to confirm an action that finished.
+    func flashDone() {
+        flashGeneration += 1
+        let current = flashGeneration
+        flashing = true
+        image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: "Done")?
+            .withSymbolConfiguration(Self.symbolConfig)
+        updateLook()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            guard let self, self.flashGeneration == current else { return }
+            self.flashing = false
+            self.image = self.baseImage
+            self.updateLook()
+        }
+    }
+
     private func updateLook() {
-        let wash: NSColor? = isActive ? NSColor.systemGreen.withAlphaComponent(0.28)
-            : hovering ? NSColor.labelColor.withAlphaComponent(0.08) : nil
+        let wash: NSColor?
+        if pressed && isEnabled {
+            wash = NSColor.labelColor.withAlphaComponent(0.2)
+        } else if isActive {
+            wash = NSColor.systemGreen.withAlphaComponent(0.28)
+        } else if hovering && isEnabled {
+            wash = NSColor.labelColor.withAlphaComponent(0.1)
+        } else {
+            wash = nil
+        }
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = wash?.cgColor
         }
-        contentTintColor = isActive ? .labelColor : .secondaryLabelColor
+        if flashing {
+            contentTintColor = .systemGreen
+        } else if !isEnabled {
+            contentTintColor = .tertiaryLabelColor
+        } else {
+            contentTintColor = isActive || hovering || pressed ? .labelColor : .secondaryLabelColor
+        }
         setAccessibilityValue(isActive ? "selected" : nil)
     }
 }

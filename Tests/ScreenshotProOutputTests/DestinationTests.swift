@@ -159,6 +159,16 @@ final class DestinationTests: XCTestCase {
         XCTAssertTrue(lines.joined(separator: " ").localizedCaseInsensitiveContains("Screenshot"), "\(lines)")
     }
 
+    func testOCRTimesOutInsteadOfHanging() async {
+        do {
+            _ = try await OCRDestination.recognizeLines(in: makeImage(width: 4000, height: 3000, gray: 0.5),
+                                                        timeout: 0.001)
+            XCTFail("expected a timeout")
+        } catch {
+            XCTAssertTrue(error is OCRDestination.TimedOut, "\(error)")
+        }
+    }
+
     func testOCROnBlankImageFindsNothing() async throws {
         let lines = try await OCRDestination.recognizeLines(in: makeImage(width: 200, height: 100, gray: 1))
         XCTAssertNil(OCRDestination.joined(lines))

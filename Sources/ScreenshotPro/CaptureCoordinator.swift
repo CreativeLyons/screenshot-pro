@@ -136,7 +136,15 @@ final class CaptureCoordinator {
     /// whatever the notification setting (a banner on top would only repeat it).
     private func exportText(_ capture: Capture, to destination: CaptureDestination) async {
         StatusHUD.shared.showProgress("Reading text...")
-        guard case .exported(_, let message)? = await export(capture, to: destination, notifying: false) else {
+        // The first read after a new build or macOS update waits on Vision loading its model.
+        let slowNotice = Task { @MainActor in
+            try await Task.sleep(for: .seconds(4))
+            StatusHUD.shared.showProgress("Preparing text recognition (first use)...")
+        }
+        defer { slowNotice.cancel() }
+        let result = await export(capture, to: destination, notifying: false)
+        slowNotice.cancel()
+        guard case .exported(_, let message)? = result else {
             StatusHUD.shared.hide()
             return
         }
