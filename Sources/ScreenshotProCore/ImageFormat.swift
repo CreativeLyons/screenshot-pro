@@ -55,7 +55,26 @@ public enum ImageEncoder {
     /// Encodes `image` in `format`. `quality` is 0...100 and only used by lossy formats.
     /// `scale` (pixels per point) is written as DPI (72 x scale) so apps show the right size.
     public static func data(for image: CGImage, format: ImageFormat, quality: Int = 90,
-                            scale: CGFloat = 1) throws -> Data {
+                            scale: CGFloat = 1, optimization: OptimizationLevel = .off) throws -> Data {
+        try encode(image, format: format, quality: quality, scale: scale, optimization: optimization).data
+    }
+
+    /// Encodes like `data(for:...)` and reports how much the optimization saved. PNGs go through
+    /// `PNGOptimizer`, which never returns a larger file than plain ImageIO; JPEGs become
+    /// progressive, which is usually a few percent smaller at the same quality.
+    public static func encode(_ image: CGImage, format: ImageFormat, quality: Int = 90,
+                              scale: CGFloat = 1, optimization: OptimizationLevel = .off) throws -> EncodedImage {
+        let plain = try imageIOData(for: image, format: format, quality: quality, scale: scale,
+                                    progressive: format == .jpg && optimization != .off)
+        guard optimization != .off, format == .png else {
+            return EncodedImage(data: plain, baselineBytes: nil)
+        }
+        let optimized = PNGOptimizer.optimize(image, level: optimization, scale: scale, baseline: plain)
+        return EncodedImage(data: optimized ?? plain, baselineBytes: plain.count)
+    }
+
+    private static func imageIOData(for image: CGImage, format: ImageFormat, quality: Int, scale: CGFloat,
+                                    progressive: Bool) throws -> Data {
         let source = format.supportsAlpha ? image : flattened(image) ?? image
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data, format.utType.identifier as CFString, 1, nil) else {
@@ -68,6 +87,9 @@ public enum ImageEncoder {
         if format.supportsQuality {
             props[kCGImageDestinationLossyCompressionQuality] = Double(min(max(quality, 0), 100)) / 100
         }
+        if progressive {
+            props[kCGImagePropertyJFIFDictionary] = [kCGImagePropertyJFIFIsProgressive: true]
+        }
         CGImageDestinationAddImage(dest, source, props as CFDictionary)
         guard CGImageDestinationFinalize(dest) else {
             throw ScreenshotProError.writeFailed("encoding \(format.displayName) failed")
@@ -76,16 +98,44 @@ public enum ImageEncoder {
     }
 
     /// Writes atomically to `url`, creating the parent folder if needed.
+    @discardableResult
     public static func write(_ image: CGImage, to url: URL, format: ImageFormat, quality: Int = 90,
-                             scale: CGFloat = 1) throws {
-        let data = try data(for: image, format: format, quality: quality, scale: scale)
+                             scale: CGFloat = 1, optimization: OptimizationLevel = .off) throws -> EncodedImage {
+        let encoded = try encode(image, format: format, quality: quality, scale: scale, optimization: optimization)
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
-            try data.write(to: url, options: .atomic)
+            try encoded.data.write(to: url, options: .atomic)
         } catch {
             throw ScreenshotProError.writeFailed(error.localizedDescription)
         }
+        return encoded
+    }
+
+    /// `write` on a background thread, so optimizing a large capture never stalls the UI.
+    @discardableResult
+    public static func writeInBackground(_ image: CGImage, to url: URL, format: ImageFormat, quality: Int = 90,
+                                         scale: CGFloat = 1,
+                                         optimization: OptimizationLevel = .off) async throws -> EncodedImage {
+        let box = UncheckedImage(image)
+        return try await Task.detached(priority: .userInitiated) {
+            try write(box.image, to: url, format: format, quality: quality, scale: scale, optimization: optimization)
+        }.value
+    }
+
+    /// The image at 1x: Retina captures are halved, so a 2x screenshot keeps its on-screen size
+    /// with a quarter of the pixels. Returns the image and the scale to record for it.
+    public static func downscaledToStandard(_ image: CGImage, scale: CGFloat) -> (CGImage, CGFloat) {
+        guard scale > 1 else { return (image, scale) }
+        let w = max(1, Int((CGFloat(image.width) / scale).rounded()))
+        let h = max(1, Int((CGFloat(image.height) / scale).rounded()))
+        let space = image.colorSpace?.model == .rgb ? image.colorSpace! : CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (image, scale) }
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let scaled = ctx.makeImage() else { return (image, scale) }
+        return (scaled, 1)
     }
 
     /// Loads the first image in a file, or nil.
@@ -105,4 +155,10 @@ public enum ImageEncoder {
         ctx.draw(image, in: rect)
         return ctx.makeImage()
     }
+}
+
+/// Carries a CGImage into a detached task (CGImage is immutable and safe to share).
+public struct UncheckedImage: @unchecked Sendable {
+    public let image: CGImage
+    public init(_ image: CGImage) { self.image = image }
 }

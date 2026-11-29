@@ -170,6 +170,13 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     public var avoidOverwrite = true
     /// Next value for the ${NUM} placeholder (incremented after each use).
     public var outputFileCounter = 1
+    /// Shrinks the PNG on the clipboard in the background: the plain PNG is there at once and is
+    /// swapped for the optimized one when it is ready, if nothing else was copied meanwhile.
+    public var clipboardOptimization: OptimizationLevel = .smart
+    /// Optimization for PNGs written by Save, Save as and the editor (JPEGs become progressive).
+    public var saveOptimization: OptimizationLevel = .smart
+    /// Save Retina captures at 1x: same on-screen size, a quarter of the pixels.
+    public var saveAtStandardResolution = false
 
     public static var defaultOutputFolder: String {
         (FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first
@@ -245,6 +252,9 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
         read("copyPathAfterSave", \.copyPathAfterSave)
         read("avoidOverwrite", \.avoidOverwrite)
         read("outputFileCounter", \.outputFileCounter)
+        read("clipboardOptimization", \.clipboardOptimization)
+        read("saveOptimization", \.saveOptimization)
+        read("saveAtStandardResolution", \.saveAtStandardResolution)
         read("editorLineColor", \.editorLineColor)
         read("editorFillColor", \.editorFillColor)
         read("editorLineThickness", \.editorLineThickness)

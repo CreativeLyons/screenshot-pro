@@ -77,8 +77,12 @@ extension EditorWindowController {
             } else {
                 guard let image = flattenedImage() else { throw ScreenshotProError.writeFailed("rendering failed") }
                 let format = ImageFormat(fileExtension: url.pathExtension) ?? settings.outputFormat
-                try ImageEncoder.write(image, to: url, format: format, quality: settings.jpegQuality,
-                                       scale: session.document.scale)
+                let encoded = try await OptimizedSave.write(image, scale: session.document.scale, to: url,
+                                                            format: format, quality: settings.jpegQuality,
+                                                            settings: settings)
+                session.markSaved()
+                showMessage(OptimizedSave.message(url: url, encoded: encoded))
+                return true
             }
             session.markSaved()
             showMessage("Saved \(url.lastPathComponent)")

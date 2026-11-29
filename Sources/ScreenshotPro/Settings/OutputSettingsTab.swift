@@ -82,6 +82,28 @@ struct OutputSettingsTab: View {
                        isOn: $store.settings.promptForQuality)
             }
 
+            Section {
+                Picker("When copying", selection: $store.settings.clipboardOptimization) {
+                    ForEach(OptimizationLevel.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                Picker("When saving", selection: $store.settings.saveOptimization) {
+                    ForEach(OptimizationLevel.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                Toggle("Save Retina captures at 1x (same size on screen, a quarter of the pixels)",
+                       isOn: $store.settings.saveAtStandardResolution)
+            } header: {
+                Text("Optimize")
+            } footer: {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(OptimizationLevel.allCases, id: \.self) { level in
+                        Text("\(level.displayName): \(level.summary)")
+                    }
+                    Text("Copies go on the clipboard straight away and are swapped for the smaller PNG a moment later. Optimizing applies to PNG; JPEGs are saved progressive.")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
             Section("After saving") {
                 Toggle("Copy the file path to the clipboard", isOn: $store.settings.copyPathAfterSave)
                 Toggle("Never overwrite: add a number when the name exists", isOn: $store.settings.avoidOverwrite)
@@ -130,6 +152,9 @@ struct OutputSettingsTab: View {
             s.promptForQuality = d.promptForQuality
             s.copyPathAfterSave = d.copyPathAfterSave
             s.avoidOverwrite = d.avoidOverwrite
+            s.clipboardOptimization = d.clipboardOptimization
+            s.saveOptimization = d.saveOptimization
+            s.saveAtStandardResolution = d.saveAtStandardResolution
         }
     }
 }

@@ -28,7 +28,8 @@ public final class FileDestination: CaptureDestination {
                                             details: capture.details, format: format,
                                             avoidOverwrite: settings.avoidOverwrite,
                                             counter: settings.outputFileCounter)
-        try ImageEncoder.write(capture.image, to: url, format: format, quality: quality, scale: capture.details.scale)
+        let encoded = try await OptimizedSave.write(capture, to: url, format: format, quality: quality,
+                                                    settings: settings)
 
         if FilenamePattern.usesCounter(settings.filenamePattern) {
             store.update { $0.outputFileCounter += 1 }
@@ -38,7 +39,32 @@ public final class FileDestination: CaptureDestination {
             pasteboard.clearContents()
             pasteboard.setString(url.path, forType: .string)
         }
-        return .exported(url: url, message: "Saved \(url.lastPathComponent)")
+        return .exported(url: url, message: OptimizedSave.message(url: url, encoded: encoded))
+    }
+}
+
+/// Writes captures with the save-time optimization settings, off the main thread.
+public enum OptimizedSave {
+    public static func write(_ capture: Capture, to url: URL, format: ImageFormat, quality: Int,
+                             settings: ScreenshotProSettings) async throws -> EncodedImage {
+        try await write(capture.image, scale: capture.details.scale, to: url, format: format, quality: quality,
+                        settings: settings)
+    }
+
+    public static func write(_ image: CGImage, scale: CGFloat, to url: URL, format: ImageFormat, quality: Int,
+                             settings: ScreenshotProSettings) async throws -> EncodedImage {
+        var image = image, scale = scale
+        if settings.saveAtStandardResolution {
+            (image, scale) = ImageEncoder.downscaledToStandard(image, scale: scale)
+        }
+        return try await ImageEncoder.writeInBackground(image, to: url, format: format, quality: quality,
+                                                        scale: scale, optimization: settings.saveOptimization)
+    }
+
+    /// "Saved name.png", plus how much smaller the optimizer made it.
+    public static func message(url: URL, encoded: EncodedImage) -> String {
+        guard let saved = encoded.savedPercent else { return "Saved \(url.lastPathComponent)" }
+        return "Saved \(url.lastPathComponent) (\(saved)% smaller)"
     }
 }
 
@@ -84,8 +110,9 @@ public final class SaveAsDestination: CaptureDestination {
             }
             quality = chosen
         }
-        try ImageEncoder.write(capture.image, to: url, format: format, quality: quality, scale: capture.details.scale)
-        return .exported(url: url, message: "Saved \(url.lastPathComponent)")
+        let encoded = try await OptimizedSave.write(capture, to: url, format: format, quality: quality,
+                                                    settings: settings)
+        return .exported(url: url, message: OptimizedSave.message(url: url, encoded: encoded))
     }
 
     /// The output folder plus any subfolders the pattern names, when those already exist.
