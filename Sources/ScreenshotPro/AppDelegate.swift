@@ -87,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in self?.statusMenu?.rebuild() }
             .store(in: &cancellables)
         settings
-            .map(\.historyLimit)
+            .map { [$0.historyLimit, $0.historyMaxAgeDays] }
             .removeDuplicates()
             .dropFirst()
             .sink { _ in

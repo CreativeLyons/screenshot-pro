@@ -22,6 +22,14 @@ struct CaptureSettingsTab: View {
                             .monospacedDigit()
                     }
                 }
+                Picker("Move to the Trash after", selection: $store.settings.historyMaxAgeDays) {
+                    Text("1 day").tag(1)
+                    Text("3 days").tag(3)
+                    Text("1 week").tag(7)
+                    Text("2 weeks").tag(14)
+                    Text("1 month").tag(30)
+                    Text("Never").tag(0)
+                }
                 Picker("Filmstrip and clothesline size", selection: $store.settings.historyStripSize) {
                     ForEach(HistoryStripSize.allCases, id: \.self) { size in
                         Text(size.displayName).tag(size)
@@ -72,6 +80,7 @@ struct CaptureSettingsTab: View {
             s.windowShadow = d.windowShadow
             s.captureDelay = d.captureDelay
             s.historyLimit = d.historyLimit
+            s.historyMaxAgeDays = d.historyMaxAgeDays
             s.historyStripSize = d.historyStripSize
             s.historyAutoHide = d.historyAutoHide
         }

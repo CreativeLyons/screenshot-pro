@@ -136,6 +136,8 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     public var alwaysSaveToFolder = false
     /// Screen captures kept in the history, shown by the filmstrip and the clothesline (0 = keep none).
     public var historyLimit = 30
+    /// Captures older than this many days go to the Trash (0 = keep until the limit pushes them out).
+    public var historyMaxAgeDays = 7
     public var historyStripSize: HistoryStripSize = .small
     /// The strip tucks into a small tab at the screen edge and slides out on hover, like the Dock.
     public var historyAutoHide = false
@@ -235,6 +237,7 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
         read("autoCopyToClipboard", \.autoCopyToClipboard)
         read("alwaysSaveToFolder", \.alwaysSaveToFolder)
         read("historyLimit", \.historyLimit)
+        read("historyMaxAgeDays", \.historyMaxAgeDays)
         read("historyStripSize", \.historyStripSize)
         read("historyAutoHide", \.historyAutoHide)
         read("historyStripOpen", \.historyStripOpen)

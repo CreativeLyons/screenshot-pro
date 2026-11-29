@@ -42,7 +42,14 @@ public final class CaptureHistory {
     public init(directory: URL = CaptureHistory.defaultDirectory) {
         self.directory = directory
         load()
+        trim()
+        // Expiry by age also has to happen while the app just sits in the menu bar.
+        expiryTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.trim() }
+        }
     }
+
+    private var expiryTimer: Timer?
 
     /// Points the history at another folder (the self-test uses its own).
     public func use(directory: URL) {
@@ -54,6 +61,7 @@ public final class CaptureHistory {
     }
 
     private var limit: Int { max(0, SettingsStore.shared.settings.historyLimit) }
+    private var maxAgeDays: Int { max(0, SettingsStore.shared.settings.historyMaxAgeDays) }
     private var indexURL: URL { directory.appendingPathComponent("index.json") }
 
     // MARK: Reading
@@ -131,18 +139,30 @@ public final class CaptureHistory {
     }
 
     public func clear() {
-        entries.forEach(deleteFiles)
+        entries.forEach { deleteFiles(of: $0) }
         entries.removeAll()
         save()
         changed()
     }
 
-    /// Drops entries beyond the limit (also after the limit was lowered).
-    public func trim() {
-        guard entries.count > limit else { return }
+    /// Drops entries beyond the limit (also after the limit was lowered), and moves entries
+    /// older than the age limit to the Trash.
+    public func trim(now: Date = Date()) {
+        var didChange = false
         while entries.count > limit {
             deleteFiles(of: entries.removeLast())
+            didChange = true
         }
+        if maxAgeDays > 0 {
+            let cutoff = now.addingTimeInterval(-Double(maxAgeDays) * 86_400)
+            let expired = entries.filter { $0.date < cutoff }
+            if !expired.isEmpty {
+                entries.removeAll { $0.date < cutoff }
+                expired.forEach { deleteFiles(of: $0, toTrash: true) }
+                didChange = true
+            }
+        }
+        guard didChange else { return }
         save()
         changed()
     }
@@ -166,10 +186,18 @@ public final class CaptureHistory {
         }
     }
 
-    private func deleteFiles(of entry: HistoryEntry) {
+    /// Removes an entry's folder; expired entries go to the Trash so they can still be recovered.
+    private func deleteFiles(of entry: HistoryEntry, toTrash: Bool = false) {
         recentImages[entry.id] = nil
         thumbnails[entry.id] = nil
-        try? FileManager.default.removeItem(at: fileURL(for: entry).deletingLastPathComponent())
+        let folder = fileURL(for: entry).deletingLastPathComponent()
+        let file = fileURL(for: entry)
+        if toTrash, (try? FileManager.default.trashItem(at: file, resultingItemURL: nil)) != nil {
+            // The PNG is in the Trash under its readable name; the empty folder can go.
+            try? FileManager.default.removeItem(at: folder)
+            return
+        }
+        try? FileManager.default.removeItem(at: folder)
     }
 
     private func changed() {
