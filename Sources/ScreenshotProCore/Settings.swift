@@ -134,8 +134,8 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     public var autoCopyToClipboard = true
     /// Additionally save every capture to the output folder.
     public var alwaysSaveToFolder = false
-    /// Screen captures kept in the screenshot filmstrip (0 = keep none).
-    public var historyLimit = 10
+    /// Screen captures kept in the history, shown by the filmstrip and the clothesline (0 = keep none).
+    public var historyLimit = 30
     public var historyStripSize: HistoryStripSize = .small
     /// The strip tucks into a small tab at the screen edge and slides out on hover, like the Dock.
     public var historyAutoHide = false
@@ -149,6 +149,12 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     /// AppKit screen coordinates (y up). Set by dropping the grab bar out in the open; nil while
     /// docked at `historyStripEdge`. A floating strip is always pinned (auto-hide off).
     public var historyStripFloatingTopLeft: CGPoint?
+    /// The clothesline (the history hanging along the top of the screen) was open at quit.
+    public var clotheslineOpen = false
+    /// Learning mode: the clothesline shows hints, counts and how-to tooltips. Off by default.
+    public var clotheslineLearningMode = false
+    /// The clothesline tucks itself away after this many seconds without use (0 = never).
+    public var clotheslineAutoCloseSeconds = 10
 
     // MARK: Output
     public var outputFolder: String = ScreenshotProSettings.defaultOutputFolder
@@ -228,6 +234,9 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
         read("historyStripEdge", \.historyStripEdge)
         read("historyStripTop", \.historyStripTop)
         read("historyStripFloatingTopLeft", \.historyStripFloatingTopLeft)
+        read("clotheslineOpen", \.clotheslineOpen)
+        read("clotheslineLearningMode", \.clotheslineLearningMode)
+        read("clotheslineAutoCloseSeconds", \.clotheslineAutoCloseSeconds)
         read("outputFolder", \.outputFolder)
         read("filenamePattern", \.filenamePattern)
         read("outputFormat", \.outputFormat)

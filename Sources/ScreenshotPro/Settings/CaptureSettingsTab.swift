@@ -15,14 +15,14 @@ struct CaptureSettingsTab: View {
                     .foregroundStyle(.secondary)
                 Toggle("Include window shadow in window captures", isOn: $store.settings.windowShadow)
             }
-            Section("Screenshot Filmstrip") {
-                Stepper(value: $store.settings.historyLimit, in: 0...50) {
+            Section("Screenshot History") {
+                Stepper(value: $store.settings.historyLimit, in: 0...100) {
                     LabeledContent("Keep the last") {
                         Text(store.settings.historyLimit == 0 ? "None (off)" : "\(store.settings.historyLimit) screenshots")
                             .monospacedDigit()
                     }
                 }
-                Picker("Thumbnail size", selection: $store.settings.historyStripSize) {
+                Picker("Filmstrip and clothesline size", selection: $store.settings.historyStripSize) {
                     ForEach(HistoryStripSize.allCases, id: \.self) { size in
                         Text(size.displayName).tag(size)
                     }
@@ -32,6 +32,18 @@ struct CaptureSettingsTab: View {
                 Text("Screen captures are kept in a filmstrip you open from the menu bar or with its hotkey: click one to open it, \u{2318}-click to copy it, drag it into any app, right click for more. Drag its grab bar anywhere: dropped near a screen edge it docks there and auto-hides, tucking into a small tab that slides out when you point at it, like the Dock; dropped anywhere else it stays pinned where you left it.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Text("Or hang them on the clothesline: point at the Screenshot Pro menu bar icon and click the small arrow under it. The line drops along the top of the screen; the arrows, the Left and Right keys or a sideways scroll pull it along. Each screenshot is kept as a PNG file, so a long history takes more disk space.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Picker("Close the clothesline after", selection: $store.settings.clotheslineAutoCloseSeconds) {
+                    Text("5 seconds").tag(5)
+                    Text("10 seconds").tag(10)
+                    Text("20 seconds").tag(20)
+                    Text("30 seconds").tag(30)
+                    Text("1 minute").tag(60)
+                    Text("Never").tag(0)
+                }
+                Toggle("Learning mode: show hints on the clothesline", isOn: $store.settings.clotheslineLearningMode)
             }
             Section("Delay") {
                 Stepper(value: $store.settings.captureDelay, in: 0...10, step: 1) {

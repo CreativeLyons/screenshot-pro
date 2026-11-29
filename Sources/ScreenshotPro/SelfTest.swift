@@ -197,6 +197,7 @@ final class SelfTestTour {
             await step(8, "Permission window", step8)
             await step(9, "Status item menu", step9)
             await step(17, "Screenshot filmstrip", step17)
+            await step(24, "Screenshot clothesline", step24)
             await step(10, "Close all windows", step10)
         }
         await runCaptureSteps()
@@ -939,6 +940,93 @@ final class SelfTestTour {
         HistoryStrip.close()
         await settle(200)
         o.check(HistoryStrip.window == nil && HistoryStrip.tabWindow == nil && !HistoryStrip.isOpen, "strip closed")
+    }
+
+    /// The clothesline: drops with the tab pointing up, hangs every screenshot, slides a page
+    /// along, follows the size setting, reopens a print in the capture window and tucks away.
+    private func step24(_ o: Outcome) async throws {
+        guard let capture else { throw StepError(message: "no test capture") }
+        let history = CaptureHistory.shared
+        history.clear()
+        SettingsStore.shared.update {
+            $0.historyLimit = 14
+            $0.historyStripSize = .large
+            $0.clotheslineAutoCloseSeconds = 0  // stays down for the whole step
+        }
+        for i in 0..<14 {
+            var c = capture
+            // Every other one is a window capture with a title, hung as an instant-camera print.
+            c.details.mode = i.isMultiple(of: 2) ? .window : .region
+            c.details.title = i.isMultiple(of: 2) ? "Self-test window \(i + 1)" : "Self-test"
+            c.details.appName = "Self-test"
+            c.details.date = Date().addingTimeInterval(Double(i - 14) * 60)
+            _ = await history.add(c)
+        }
+        o.check(history.entries.count == 14, "history holds 14 screenshots (\(history.entries.count))")
+
+        Clothesline.show()
+        let shown = await wait(3) { Clothesline.window != nil }
+        o.check(shown, "clothesline dropped")
+        guard let line = Clothesline.window else { return }
+        await settle(1500)
+        o.note("clothesline frame \(line.frame)")
+        let visible = (line.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        o.check(line.frame.maxY > visible.maxY && line.frame.maxY < visible.maxY + 30, "it hangs from just under the menu bar (top \(line.frame.maxY), visible top \(visible.maxY))")
+        o.check(Self.historyItems(in: line.contentView) == 14, "it hangs all 14 screenshots (\(Self.historyItems(in: line.contentView)))")
+        o.check(Clothesline.toggleWindow != nil, "the menu bar tab stays while the line is down")
+        snapshot(line, "clothesline-large", o)
+
+        let before = Self.printFrames(in: line.contentView)
+        Clothesline.slide(pages: 1)
+        await settle(2000)
+        let after = Self.printFrames(in: line.contentView)
+        let moved = (before.first?.minX ?? 0) - (after.first?.minX ?? 0)
+        o.check(moved > 100, "the right arrow pulls the line along (newest print moved \(Int(moved)) pt left)")
+        snapshot(line, "clothesline-slid", o)
+        Clothesline.slide(pages: -5)
+        await settle(2000)
+        let back = Self.printFrames(in: line.contentView)
+        o.check(abs((back.first?.minX ?? 0) - (before.first?.minX ?? 0)) < 2, "the left arrow pulls it back to the start")
+
+        var heights: [HistoryStripSize: CGFloat] = [:]
+        for size in [HistoryStripSize.small, .medium, .large] {
+            SettingsStore.shared.update { $0.historyStripSize = size }
+            await settle(900)
+            heights[size] = line.frame.height
+            o.check(Self.historyItems(in: line.contentView) == 14, "\(size.rawValue) line hangs 14 screenshots")
+            if size != .large { snapshot(line, "clothesline-\(size.rawValue)", o) }
+        }
+        o.check((heights[.small] ?? 0) < (heights[.medium] ?? 0) && (heights[.medium] ?? 0) < (heights[.large] ?? 0),
+                "the size setting changes the line (\(heights.mapValues { Int($0) }))")
+
+        Clothesline.clickItem(at: 0)
+        if await wait(3, { Self.pickerPanel != nil }), let picker = Self.pickerPanel {
+            o.check(true, "clicking a print opens the capture window")
+            picker.performClose(nil)
+            _ = await wait(3) { Self.pickerPanel == nil }
+        } else {
+            o.check(false, "clicking a print opens the capture window")
+        }
+
+        history.remove(history.entries[0].id)
+        await settle(600)
+        o.check(Self.historyItems(in: line.contentView) == 13, "removing one takes it off the line")
+
+        Clothesline.close()
+        await settle(600)
+        o.check(Clothesline.window == nil && !Clothesline.isOpen && !line.isVisible, "the line tucks away")
+        SettingsStore.shared.update {
+            $0.historyLimit = 10
+            $0.historyStripSize = .small
+        }
+        history.clear()
+    }
+
+    /// Frames of the prints on the line, left to right as hung (newest first).
+    private static func printFrames(in view: NSView?) -> [CGRect] {
+        views(in: view).filter { ($0.accessibilityLabel() ?? "").hasPrefix("Screenshot ") && $0.accessibilityRole() == .button }
+            .map { $0.convert($0.bounds, to: nil) }
+            .sorted { $0.minX < $1.minX }
     }
 
     private static func views(in view: NSView?) -> [NSView] {

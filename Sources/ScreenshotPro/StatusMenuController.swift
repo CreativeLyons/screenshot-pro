@@ -1,6 +1,7 @@
 import AppKit
 import ScreenshotProCapture
 import ScreenshotProCore
+import ScreenshotProOutput
 
 /// The menu bar item and its menu. The menu is rebuilt each time it opens, so hotkey hints,
 /// quick-setting checkmarks and the permission warning are always current; the window list
@@ -26,6 +27,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             button.image = StatusIcon.make()
             button.imageScaling = .scaleNone
             button.toolTip = "Screenshot Pro"
+            Clothesline.attachToggle(to: button)
         }
         menu.delegate = self
         menu.autoenablesItems = false
@@ -63,6 +65,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(captureItem(.allScreens, hotkeys))
         menu.addItem(.separator())
         menu.addItem(captureItem(.history, hotkeys))
+        menu.addItem(item(Clothesline.isOpen ? "Tuck Away Clothesline" : "Show Clothesline", #selector(toggleClothesline)))
         menu.addItem(.separator())
 
         let more = NSMenuItem(title: "More", action: nil, keyEquivalent: "")
@@ -124,6 +127,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     }
 
     // MARK: NSMenuDelegate
+
+    func menuWillOpen(_ menu: NSMenu) {
+        if menu === self.menu { Clothesline.menuWillOpen() }
+    }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         if menu === self.menu {
@@ -215,6 +222,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func captureListedWindow(_ sender: NSMenuItem) {
         guard let id = (sender.representedObject as? NSNumber)?.uint32Value else { return }
         CaptureCoordinator.shared.captureWindow(id: CGWindowID(id))
+    }
+
+    @objc private func toggleClothesline() {
+        Clothesline.toggleOpen()
     }
 
     @objc private func openFile() {

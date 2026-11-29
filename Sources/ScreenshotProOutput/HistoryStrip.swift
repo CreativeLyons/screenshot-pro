@@ -821,18 +821,7 @@ final class HistoryStripController: NSObject, NSMenuDelegate {
 
     /// Brings the screenshot back up in the capture window, as right after the capture.
     private func open(_ entry: HistoryEntry, _ item: HistoryItemView) {
-        guard let capture = history.capture(for: entry) else {
-            item.flash("File is missing")
-            return
-        }
-        Task { @MainActor [weak self, weak item] in
-            if let handler = HistoryStrip.openHandler {
-                await handler(capture)
-            } else if let choice = await DestinationPicker.pick(for: capture, from: DestinationRegistry.shared.available),
-                      let self, let item {
-                self.run(choice.destination, entry, item)
-            }
-        }
+        HistoryItemActions.open(entry) { [weak item] in item?.flash($0) }
     }
 
     func clickItem(at index: Int, modifiers: NSEvent.ModifierFlags) {
@@ -874,44 +863,11 @@ final class HistoryStripController: NSObject, NSMenuDelegate {
     }
 
     private func copy(_ entry: HistoryEntry, _ item: HistoryItemView) {
-        guard let capture = history.capture(for: entry) else {
-            item.flash("File is missing")
-            return
-        }
-        do {
-            try ClipboardDestination.copy(capture, to: .general)
-            item.flash("Copied")
-        } catch {
-            item.flash("Copy failed")
-        }
+        HistoryItemActions.copy(entry) { [weak item] in item?.flash($0) }
     }
 
     private func menu(for entry: HistoryEntry, _ item: HistoryItemView) -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.delegate = self
-        let copy = MenuAction(title: "Copy", symbol: "doc.on.clipboard") { [weak self, weak item] in
-            guard let item else { return }
-            self?.copy(entry, item)
-        }
-        menu.addItem(copy.item)
-        let skip: Set<String> = [DestinationID.clipboard]
-        for destination in DestinationRegistry.shared.available where !skip.contains(destination.id) {
-            let action = MenuAction(title: destination.displayName, symbol: destination.symbolName) { [weak self, weak item] in
-                guard let self, let item else { return }
-                self.run(destination, entry, item)
-            }
-            menu.addItem(action.item)
-        }
-        menu.addItem(.separator())
-        let url = history.fileURL(for: entry)
-        menu.addItem(MenuAction(title: "Show in Finder", symbol: "folder") {
-            NSWorkspace.shared.activateFileViewerSelecting([url])
-        }.item)
-        menu.addItem(MenuAction(title: "Remove from History", symbol: "trash") { [weak self] in
-            self?.history.remove(entry.id)
-        }.item)
-        return menu
+        HistoryItemActions.menu(for: entry, delegate: self) { [weak item] in item?.flash($0) }
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -921,25 +877,6 @@ final class HistoryStripController: NSObject, NSMenuDelegate {
     func menuDidClose(_ menu: NSMenu) {
         menuOpen = false
         lastInside = Date()
-    }
-
-    private func run(_ destination: CaptureDestination, _ entry: HistoryEntry, _ item: HistoryItemView) {
-        guard let capture = history.capture(for: entry) else {
-            item.flash("File is missing")
-            return
-        }
-        if destination.id == DestinationID.ocr { item.flash("Reading text...") }
-        Task { @MainActor [weak item] in
-            let result: ExportResult?
-            if let handler = HistoryStrip.exportHandler {
-                result = await handler(capture, destination)
-            } else {
-                result = try? await destination.export(capture, context: ExportContext())
-            }
-            if case .exported(_, let message) = result, !destination.isEditor {
-                item?.flash(message)
-            }
-        }
     }
 }
 

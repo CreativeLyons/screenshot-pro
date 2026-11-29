@@ -45,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         statusMenu = StatusMenuController()
         HistoryStrip.restore()
+        Clothesline.restore()
         registerHotkeys(SettingsStore.shared.settings.hotkeys)
         observeSettings()
 
