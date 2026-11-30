@@ -132,6 +132,28 @@ final class DestinationTests: XCTestCase {
         XCTAssertEqual(image.size, CGSize(width: 20, height: 10))
     }
 
+    func testClipboardPromisesTheOptimizedPNGOnce() async throws {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("ScreenshotProOutputTests-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        let store = SettingsStore.shared
+        let saved = store.settings.clipboardOptimization
+        store.update { $0.clipboardOptimization = .lossless }
+        defer { store.update { $0.clipboardOptimization = saved } }
+
+        let image = makeImage(width: 300, height: 200)
+        try ClipboardDestination.copy(image, scale: 2, to: pasteboard)
+        let count = pasteboard.changeCount
+        let png = try XCTUnwrap(pasteboard.data(forType: .png))
+        let plain = try ImageEncoder.data(for: image, format: .png, scale: 2)
+        XCTAssertLessThanOrEqual(png.count, plain.count)
+        XCTAssertEqual(NSBitmapImageRep(data: png)?.pixelsWide, 300)
+
+        // Nothing replaces the image later: the promise was the only write.
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(pasteboard.changeCount, count)
+        XCTAssertEqual(pasteboard.pasteboardItems?.count, 1)
+    }
+
     // MARK: OCR
 
     func testOCRJoiningAndMessages() {
