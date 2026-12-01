@@ -40,13 +40,17 @@ enum ResultCardsPreview {
         // A second, cropped capture so the stack and its footer show.
         let crop = image.cropping(to: CGRect(x: 0, y: 0, width: image.width / 2, height: image.height / 2)) ?? image
         cards.show(Capture(image: crop, details: details), savedURL: nil, onClipboard: false)
-        cards.show(Capture(image: image, details: details), savedURL: nil, onClipboard: false)
+        // Marked as copied for the badge only: the tour never changes this card, so the
+        // clipboard is never written.
+        cards.show(Capture(image: image, details: details), savedURL: nil, onClipboard: true)
+        try? await Task.sleep(for: .milliseconds(250))
+        await shoot("00-compressing", directory, note)
         try? await Task.sleep(for: .seconds(3))
         await shoot("01-rest", directory, note)
 
-        guard let newest = cards.itemIDs.last else { return }
+        guard let newest = cards.itemIDs.last, let older = cards.itemIDs.first else { return }
         let states: [(String, ResultCards.Preview)] = [
-            ("02-hover", .init(hint: "Downscale")),
+            ("02-hover", .init(hint: "Save  S")),
             ("03-downscale", .init(slider: "downscale")),
             ("04-compression", .init(slider: "compression")),
             ("05-fit-under", .init(slider: "fitUnder")),
@@ -57,11 +61,11 @@ enum ResultCardsPreview {
             await shoot(name, directory, note)
         }
         cards.preview[newest] = .init(hover: false)
-        cards.previewFormat(newest, .jpg)
+        cards.previewFormat(older, .jpg)
         try? await Task.sleep(for: .seconds(2))
         await shoot("06-jpeg", directory, note)
 
-        if let crop = cards.previewCrop(newest) {
+        if let crop = cards.previewCrop(older) {
             try? await Task.sleep(for: .seconds(1))
             await shoot("07-crop", directory, note, window: crop)
         }

@@ -55,6 +55,32 @@ enum ResultMenu {
         menu.popUp(positioning: nil, at: location, in: nil)
     }
 
+    /// Every other destination, for the card's More button.
+    static func destinations(for item: ResultItem, cards: ResultCards) {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let onCard: Set<String> = [DestinationID.file, DestinationID.ocr, DestinationID.editor]
+        for destination in DestinationRegistry.shared.available where !onCard.contains(destination.id) {
+            let title = destination.id == DestinationID.clipboard ? "Copy" : destination.displayName
+            let entry = ClosureMenuItem(title, symbol: destination.symbolName) {
+                switch destination.id {
+                case DestinationID.clipboard: item.copy()
+                case DestinationID.saveAs: saveAs(item)
+                case DestinationID.share: share(item)
+                default:
+                    let capture = item.currentCapture()
+                    Task { await ResultCards.destinationHandler?(capture, destination.id) }
+                }
+            }
+            if let icon = DestinationIcons.image(for: destination.id, side: 18) { entry.image = icon }
+            menu.addItem(entry)
+        }
+        menu.addItem(.separator())
+        let more = ClosureMenuItem("More Actions", symbol: "ellipsis") { show(for: item, cards: cards) }
+        menu.addItem(more)
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
     static func saveAs(_ item: ResultItem) {
         guard let source = item.fileForDrag() else { return }
         let panel = NSSavePanel()

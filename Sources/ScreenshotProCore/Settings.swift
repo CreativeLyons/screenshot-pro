@@ -61,12 +61,44 @@ public enum ScreenCorner: String, Codable, CaseIterable, Sendable {
 
 /// A button on the floating result card.
 public enum ResultAction: String, Codable, CaseIterable, Sendable {
-    case downscale, restore, compression, fitUnder, edit, copy, saveAs, share, showInFinder, crop
+    case save, copyText, edit, more, copy, saveAs, share, showInFinder
+    case downscale, restore, compression, fitUnder, crop
 
-    public static let defaultButtons: [ResultAction] = [.downscale, .restore, .compression, .fitUnder, .edit, .copy]
+    /// Where to send it on top, what to do to it below.
+    public static let defaultButtons: [ResultAction] = [.save, .copyText, .edit, .more,
+                                                        .downscale, .compression, .fitUnder, .crop]
+    public static let slots = 8
+
+    /// The destination whose drawn icon the button shows, for the "send it" actions.
+    public var destinationID: String? {
+        switch self {
+        case .save: return "file"
+        case .saveAs: return "saveAs"
+        case .copyText: return "ocr"
+        case .edit: return "editor"
+        case .copy: return "clipboard"
+        default: return nil
+        }
+    }
+
+    /// Key that runs it while the pointer is on the card.
+    public var key: Character? {
+        switch self {
+        case .save: return "s"
+        case .copyText: return "t"
+        case .edit: return "e"
+        case .copy: return "c"
+        case .crop: return "k"
+        case .downscale: return "-"
+        default: return nil
+        }
+    }
 
     public var displayName: String {
         switch self {
+        case .save: return "Save"
+        case .copyText: return "Copy Text"
+        case .more: return "More"
         case .downscale: return "Downscale"
         case .restore: return "Restore original"
         case .compression: return "Compression"
@@ -82,6 +114,9 @@ public enum ResultAction: String, Codable, CaseIterable, Sendable {
 
     public var symbolName: String {
         switch self {
+        case .save: return "square.and.arrow.down.fill"
+        case .copyText: return "text.viewfinder"
+        case .more: return "ellipsis.circle"
         case .downscale: return "minus"
         case .restore: return "arrow.uturn.backward"
         case .compression: return "slider.horizontal.3"
@@ -211,14 +246,14 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     public var clotheslineLearningMode = false
     /// The clothesline tucks itself away after this many seconds without use (0 = never).
     public var clotheslineAutoCloseSeconds = 10
-    /// After a capture is copied or saved, a floating card shows it with quick actions
-    /// (downscale, compression, fit under a size, format, crop).
+    /// After each screen capture a floating card shows it, already copied, with where to send it
+    /// and quick image actions. It replaces the capture window (the destination picker).
     public var showResultCards = true
     public var resultCardCorner: ScreenCorner = .bottomRight
-    /// Cards leave after this many seconds without the pointer on them (0 = never).
-    public var resultCardAutoHideSeconds = 30
-    /// The six buttons a card shows on hover, in order.
-    public var resultCardActions: [ResultAction] = ResultAction.defaultButtons
+    /// Cards leave after this many seconds without the pointer on them (0 = stay until closed).
+    public var resultCardHideAfterSeconds = 0
+    /// The eight buttons a card shows on hover, top row first.
+    public var resultCardButtons: [ResultAction] = ResultAction.defaultButtons
     /// Show a button's name above it while the pointer is on it.
     public var resultCardButtonNames = true
 
@@ -313,8 +348,8 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
         read("clotheslineAutoCloseSeconds", \.clotheslineAutoCloseSeconds)
         read("showResultCards", \.showResultCards)
         read("resultCardCorner", \.resultCardCorner)
-        read("resultCardAutoHideSeconds", \.resultCardAutoHideSeconds)
-        read("resultCardActions", \.resultCardActions)
+        read("resultCardHideAfterSeconds", \.resultCardHideAfterSeconds)
+        read("resultCardButtons", \.resultCardButtons)
         read("resultCardButtonNames", \.resultCardButtonNames)
         read("outputFolder", \.outputFolder)
         read("filenamePattern", \.filenamePattern)

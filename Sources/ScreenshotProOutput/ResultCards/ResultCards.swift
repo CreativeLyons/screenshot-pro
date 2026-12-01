@@ -10,6 +10,9 @@ public final class ResultCards: ObservableObject {
 
     /// Opens a capture in the editor (set by the app, since the editor module sits above this one).
     public static var editHandler: ((Capture) -> Void)?
+    /// Sends a capture to a destination by id (Copy Text, the More menu), with the app's usual
+    /// progress HUD, notifications and error alerts.
+    public static var destinationHandler: ((Capture, String) async -> Void)?
 
     /// Where rendered versions live while their card is up.
     nonisolated static var workDirectory: URL {
@@ -25,7 +28,24 @@ public final class ResultCards: ObservableObject {
 
     @Published private(set) var items: [ResultItem] = []
     /// The card under the pointer, which never auto-hides and takes swipes.
-    @Published var hovered: UUID?
+    @Published var hovered: UUID? {
+        didSet {
+            guard hovered != oldValue else { return }
+            if let id = hovered {
+                ResultHoverKeys.shared.start(
+                    onAction: { [weak self] action in
+                        guard let self, let item = self.items.first(where: { $0.id == id }) else { return }
+                        self.perform(action, on: item)
+                    },
+                    onEscape: { [weak self] in
+                        guard let self, let item = self.items.first(where: { $0.id == id }) else { return }
+                        self.dismiss(item)
+                    })
+            } else {
+                ResultHoverKeys.shared.stop()
+            }
+        }
+    }
     /// Cards with a slider or rename in progress, which never auto-hide either.
     @Published var busyCards: Set<UUID> = []
 
@@ -55,10 +75,12 @@ public final class ResultCards: ObservableObject {
 
     // MARK: Showing
 
-    /// Shows a card for a capture that was just copied or saved.
-    public func show(_ capture: Capture, savedURL: URL?, onClipboard: Bool) {
+    /// Shows a card for a capture that was just taken. Returns it so the destinations that run
+    /// next can report back (saved file, clipboard).
+    @discardableResult
+    public func show(_ capture: Capture, savedURL: URL?, onClipboard: Bool) -> ResultItem? {
         let settings = SettingsStore.shared.settings
-        guard settings.showResultCards else { return }
+        guard settings.showResultCards else { return nil }
         let item = ResultItem(capture: capture, savedURL: savedURL, onClipboard: onClipboard, settings: settings)
         if items.isEmpty { corner = settings.resultCardCorner }
         withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
@@ -68,6 +90,33 @@ public final class ResultCards: ObservableObject {
         touch(item)
         layoutPanel(showing: true)
         startTimer()
+        return item
+    }
+
+    /// Runs a card button (or its key).
+    func perform(_ action: ResultAction, on item: ResultItem) {
+        touch(item)
+        switch action {
+        case .save: item.save()
+        case .copyText:
+            let capture = item.currentCapture()
+            Task { await Self.destinationHandler?(capture, DestinationID.ocr) }
+        case .edit: Self.editHandler?(item.currentCapture())
+        case .more: ResultMenu.destinations(for: item, cards: self)
+        case .copy: item.copy()
+        case .saveAs: ResultMenu.saveAs(item)
+        case .share: ResultMenu.share(item)
+        case .showInFinder:
+            if let url = item.savedURL { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        case .crop: CropWindowController.open(for: item)
+        case .restore: item.restoreOrOptimize()
+        case .downscale:
+            // From the keyboard: a step down each press (the button opens the slider instead).
+            let f = item.recipe.downscale
+            item.setDownscale(max(0.1, f > 0.5 ? f - 0.25 : f - 0.1))
+        case .compression, .fitUnder:
+            break // sliders, opened by the card itself
+        }
     }
 
     public func dismiss(_ item: ResultItem) {
@@ -112,7 +161,7 @@ public final class ResultCards: ObservableObject {
 
     /// Restarts a card's auto-hide countdown.
     func touch(_ item: ResultItem) {
-        let seconds = SettingsStore.shared.settings.resultCardAutoHideSeconds
+        let seconds = SettingsStore.shared.settings.resultCardHideAfterSeconds
         deadlines[item.id] = seconds > 0 ? Date().addingTimeInterval(TimeInterval(seconds)) : nil
     }
 

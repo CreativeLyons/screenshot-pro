@@ -79,7 +79,11 @@ final class CaptureCoordinator {
                 }
             }
         }
-        await deliver(capture, showCard: mode.needsScreenRecording)
+        if mode.needsScreenRecording, store.settings.showResultCards {
+            await deliverToCard(capture)
+        } else {
+            await deliver(capture)
+        }
     }
 
     /// Runs one destination for `capture` outside a capture (the recent screenshots strip),
@@ -110,24 +114,40 @@ final class CaptureCoordinator {
 
     /// Sends `capture` to the chosen destinations: non-editor ones first in priority order,
     /// the editor last.
-    /// With `showCard`, a floating result card follows once the capture is on the clipboard or
-    /// saved (not when it only went to the editor).
-    private func deliver(_ capture: Capture, showCard: Bool = false) async {
+    private func deliver(_ capture: Capture) async {
         guard let destinations = await chooseDestinations(for: capture) else { return }
-        var savedURL: URL?
-        var copied = showCard && store.settings.autoCopyToClipboard
         for destination in destinations {
-            let result = await send(capture, to: destination)
-            guard case .exported(let url, _)? = result else { continue }
-            if destination.id == DestinationID.clipboard { copied = true }
-            if destination.id == DestinationID.file || destination.id == DestinationID.saveAs, let url,
-               ImageFormat(fileExtension: url.pathExtension).map(ResultRenderer.formats.contains) == true {
-                savedURL = url
+            await send(capture, to: destination)
+        }
+    }
+
+    /// The floating result card instead of the capture window: it shows at once, compressing and
+    /// then done, and the card's buttons send the capture on. Destinations set to run without
+    /// asking still run, and the card picks up what they did.
+    private func deliverToCard(_ capture: Capture) async {
+        let settings = store.settings
+        let card = ResultCards.shared.show(capture, savedURL: nil, onClipboard: settings.autoCopyToClipboard)
+        let registry = DestinationRegistry.shared
+        var ids = settings.askForDestination ? [] : settings.defaultDestinations
+        if settings.alwaysSaveToFolder { ids.append(DestinationID.file) }
+        var seen = Set<String>()
+        let chosen = ids.filter { seen.insert($0).inserted }
+            .compactMap { registry.destination(id: $0) }
+            .filter(\.isAvailable)
+        let ordered = registry.all.filter { d in chosen.contains { $0 === d } }
+        for destination in ordered.filter({ !$0.isEditor }) + ordered.filter(\.isEditor) {
+            guard case .exported(let url, _)? = await send(capture, to: destination) else { continue }
+            if destination.id == DestinationID.clipboard { card?.markCopied() }
+            if destination.id == DestinationID.file || destination.id == DestinationID.saveAs, let url {
+                card?.adoptSavedFile(url)
             }
         }
-        if showCard, copied || savedURL != nil {
-            ResultCards.shared.show(capture, savedURL: savedURL, onClipboard: copied)
-        }
+    }
+
+    /// A result card button that sends its capture to a destination (Copy Text, the More menu).
+    func sendFromCard(_ capture: Capture, destinationID id: String) async {
+        guard let destination = DestinationRegistry.shared.destination(id: id), destination.isAvailable else { return }
+        await send(capture, to: destination)
     }
 
     /// A recent screenshot clicked in the sidebar: back up in the capture window, and the

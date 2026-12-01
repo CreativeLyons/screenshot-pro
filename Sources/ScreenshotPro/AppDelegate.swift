@@ -49,6 +49,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await CaptureCoordinator.shared.reopen(capture)
         }
         ResultCards.editHandler = { capture in Editor.open(capture) }
+        ResultCards.destinationHandler = { capture, id in
+            await CaptureCoordinator.shared.sendFromCard(capture, destinationID: id)
+        }
         statusMenu = StatusMenuController()
         HistoryStrip.restore()
         Clothesline.restore()

@@ -96,10 +96,10 @@ final class ResultRendererTests: XCTestCase {
     func testSettingsDecodeResultCardFields() throws {
         var s = ScreenshotProSettings()
         s.resultCardCorner = .topLeft
-        s.resultCardActions = [.share, .crop]
+        s.resultCardButtons = [.share, .crop]
         let decoded = try JSONDecoder().decode(ScreenshotProSettings.self, from: JSONEncoder().encode(s))
         XCTAssertEqual(decoded.resultCardCorner, .topLeft)
-        XCTAssertEqual(decoded.resultCardActions, [.share, .crop])
+        XCTAssertEqual(decoded.resultCardButtons, [.share, .crop])
         XCTAssertTrue(decoded.showResultCards)
     }
 }

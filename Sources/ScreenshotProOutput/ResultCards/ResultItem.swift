@@ -22,6 +22,8 @@ public final class ResultItem: ObservableObject, Identifiable {
     @Published private(set) var flash: String?
     @Published private(set) var name: String
     @Published private(set) var savedURL: URL?
+    /// The card's image is (or was put) on the clipboard.
+    @Published private(set) var copied: Bool
     let thumbnail: NSImage
 
     /// The latest render, written for drag-out, sharing and "Copy".
@@ -49,6 +51,7 @@ public final class ResultItem: ObservableObject, Identifiable {
         pixelSize = ResultRenderer.pixelSize(of: capture.image, recipe: recipe)
         name = savedURL?.deletingPathExtension().lastPathComponent ?? Self.defaultName(for: capture)
         thumbnail = Self.makeThumbnail(capture.image)
+        copied = onClipboard
         if onClipboard { clipboardChangeCount = NSPasteboard.general.changeCount }
         measureOriginal()
         render(publish: false)
@@ -149,7 +152,50 @@ public final class ResultItem: ObservableObject, Identifiable {
     func copy() {
         guard let rendered else { return }
         writeClipboard(rendered)
+        copied = true
         showFlash("Copied")
+    }
+
+    /// Saves the current version to the output folder with the filename pattern, no dialog.
+    func save() {
+        guard let rendered else { return }
+        let store = SettingsStore.shared
+        let settings = store.settings
+        let url = FilenamePattern.uniqueURL(folder: settings.outputFolderURL, pattern: settings.filenamePattern,
+                                            details: capture.details, format: rendered.recipe.format,
+                                            avoidOverwrite: settings.avoidOverwrite, counter: settings.outputFileCounter)
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try rendered.data.write(to: url, options: .atomic)
+        } catch {
+            showFlash("Could not save")
+            return
+        }
+        if FilenamePattern.usesCounter(settings.filenamePattern) {
+            store.update { $0.outputFileCounter += 1 }
+        }
+        savedURL = url
+        name = url.deletingPathExtension().lastPathComponent
+        writeWorkFile(rendered)
+        showFlash("Saved")
+    }
+
+    /// A destination saved the capture on its own (the default destinations): later changes
+    /// rewrite that file. The card keeps showing its own version until something changes.
+    public func adoptSavedFile(_ url: URL) {
+        savedURL = url
+        name = url.deletingPathExtension().lastPathComponent
+        if let format = ImageFormat(fileExtension: url.pathExtension), ResultRenderer.formats.contains(format),
+           format != recipe.format {
+            recipe.format = format
+            render(publish: false)
+        }
+    }
+
+    /// Something else put this capture on the clipboard.
+    public func markCopied() {
+        copied = true
+        clipboardChangeCount = NSPasteboard.general.changeCount
     }
 
     /// A file for drag-out and sharing: the current version, or a plain PNG while it renders.

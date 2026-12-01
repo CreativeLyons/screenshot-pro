@@ -166,13 +166,24 @@ struct ResultCardView: View {
     private var restingOverlay: some View {
         VStack(spacing: 3) {
             Spacer()
-            SizeLine(item: item)
-            Text(dimensionText)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.72))
+            // A dark plate keeps the numbers readable on white screenshots.
+            VStack(spacing: 3) {
+                SizeLine(item: item)
+                HStack(spacing: 6) {
+                    Text(dimensionText)
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.75))
+                    StatusBadge(item: item)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.62)))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.ultraThinMaterial))
+            .environment(\.colorScheme, .dark)
         }
-        .padding(.bottom, 32)
+        .padding(.bottom, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             LinearGradient(stops: [.init(color: .black.opacity(0.72), location: 0),
@@ -195,10 +206,10 @@ struct ResultCardView: View {
             if let slider {
                 sliderView(slider)
             } else {
-                ActionGrid(item: item, actions: settings.settings.resultCardActions,
+                ActionGrid(item: item, cards: cards, actions: settings.settings.resultCardButtons,
                            openSlider: { kind in withAnimation(ResultStyle.spring) { slider = kind } },
                            hint: $hint)
-                    .offset(y: -11)
+                    .offset(y: -9)
             }
             VStack {
                 HStack(alignment: .top) {
@@ -220,7 +231,7 @@ struct ResultCardView: View {
                 Spacer()
                 if slider == nil {
                     HStack(alignment: .bottom) {
-                        CornerButton(symbol: "crop", help: "Crop and resize") { CropWindowController.open(for: item) }
+                        StatusBadge(item: item)
                         Spacer(minLength: 8)
                         NamePill(item: item, renaming: $renaming) { cards.makeKey() }
                     }
@@ -260,7 +271,11 @@ private struct SizeLine: View {
             } else if let after = item.bytes {
                 Text(ByteText.string(after)).foregroundStyle(.white)
             } else {
-                Text("···").foregroundStyle(.white.opacity(0.6))
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.mini).tint(.white)
+                    Text("Compressing…").font(.system(size: 12, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(.white.opacity(0.85))
             }
         }
         .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
@@ -306,9 +321,11 @@ private struct HintTag: View {
 struct GridButtonStyle: ButtonStyle {
     var size: CGFloat = 38
     var radius: CGFloat = 14
+    /// Lighter glass behind the capture window's coloured icons.
+    var tinted = false
 
     func makeBody(configuration: Configuration) -> some View {
-        GridButtonBody(configuration: configuration, size: size, radius: radius)
+        GridButtonBody(configuration: configuration, size: size, radius: radius, tinted: tinted)
     }
 }
 
@@ -316,6 +333,7 @@ private struct GridButtonBody: View {
     let configuration: ButtonStyle.Configuration
     let size: CGFloat
     let radius: CGFloat
+    let tinted: Bool
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
 
@@ -324,7 +342,8 @@ private struct GridButtonBody: View {
         configuration.label
             .foregroundStyle(hovering && isEnabled ? ResultStyle.accent : .white)
             .frame(width: size, height: size)
-            .background(shape.fill(Color(white: hovering ? 0.2 : 0.13).opacity(0.94)))
+            .background(shape.fill(tinted ? Color(white: hovering ? 0.96 : 0.86).opacity(hovering ? 0.34 : 0.22)
+                                          : Color(white: hovering ? 0.2 : 0.13).opacity(0.94)))
             .background(shape.fill(.ultraThinMaterial))
             .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.05)],
                                                        startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
@@ -353,35 +372,39 @@ private struct CornerButton: View {
     }
 }
 
-/// Up to six action buttons, three per row.
+/// Two rows of four: where to send it (the capture window's drawn icons) on top, what to do to it below.
 private struct ActionGrid: View {
     @ObservedObject var item: ResultItem
+    var cards: ResultCards
     var actions: [ResultAction]
     var openSlider: (CardSliderKind) -> Void
     @Binding var hint: String?
 
+    private var slots: [ResultAction] {
+        var slots = Array(actions.prefix(ResultAction.slots))
+        for d in ResultAction.defaultButtons where slots.count < ResultAction.slots && !slots.contains(d) {
+            slots.append(d)
+        }
+        return slots
+    }
+
     var body: some View {
-        let slots = Array(actions.prefix(6))
-        VStack(spacing: 10) {
-            HStack(spacing: 10) { ForEach(slots.prefix(3), id: \.self, content: button) }
-            if slots.count > 3 {
-                HStack(spacing: 10) { ForEach(slots.dropFirst(3), id: \.self, content: button) }
-            }
+        VStack(spacing: 9) {
+            HStack(spacing: 9) { ForEach(slots.prefix(4), id: \.self, content: button) }
+            HStack(spacing: 9) { ForEach(slots.dropFirst(4), id: \.self, content: button) }
         }
     }
 
     private func button(_ action: ResultAction) -> some View {
         let name = action == .restore ? item.restoreLabel : action.displayName
-        let symbol = action == .restore ? item.restoreSymbol : action.symbolName
-        return Button { perform(action) } label: {
-            Image(systemName: symbol).font(.system(size: 13, weight: .bold))
-        }
-        .buttonStyle(GridButtonStyle())
-        .disabled(!isAvailable(action))
-        .onHover { h in
-            if h { hint = name } else if hint == name { hint = nil }
-        }
-        .accessibilityLabel(name)
+        let label = action.key.map { "\(name)  \(String($0).uppercased())" } ?? name
+        return Button { perform(action) } label: { ActionIcon(action: action, item: item) }
+            .buttonStyle(GridButtonStyle(size: 40, radius: 14, tinted: action.drawnIcon != nil))
+            .disabled(!isAvailable(action))
+            .onHover { h in
+                if h { hint = label } else if hint == label { hint = nil }
+            }
+            .accessibilityLabel(name)
     }
 
     private func isAvailable(_ action: ResultAction) -> Bool {
@@ -398,14 +421,50 @@ private struct ActionGrid: View {
         case .downscale: openSlider(.downscale)
         case .compression: openSlider(.compression)
         case .fitUnder: openSlider(.fitUnder)
-        case .restore: item.restoreOrOptimize()
-        case .edit: ResultCards.editHandler?(item.currentCapture())
-        case .copy: item.copy()
-        case .saveAs: ResultMenu.saveAs(item)
-        case .share: ResultMenu.share(item)
-        case .showInFinder:
-            if let url = item.savedURL { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-        case .crop: CropWindowController.open(for: item)
+        default: cards.perform(action, on: item)
+        }
+    }
+}
+
+/// The picture on a grid button: the capture window's drawn icon for destinations, a symbol
+/// for the image tools.
+private struct ActionIcon: View {
+    var action: ResultAction
+    @ObservedObject var item: ResultItem
+
+    var body: some View {
+        if let icon = action.drawnIcon {
+            Image(nsImage: icon).resizable().interpolation(.high).frame(width: 27, height: 27)
+        } else {
+            Image(systemName: action == .restore ? item.restoreSymbol : action.symbolName)
+                .font(.system(size: 13, weight: .bold))
+        }
+    }
+}
+
+extension ResultAction {
+    /// The drawn destination icon, for the "send it" buttons.
+    @MainActor var drawnIcon: NSImage? {
+        if self == .more { return DestinationIcons.more(side: 54) }
+        return destinationID.flatMap { DestinationIcons.image(for: $0, side: 54) }
+    }
+}
+
+/// "Copied" or "Saved", with a tick, once the card's image went somewhere.
+private struct StatusBadge: View {
+    @ObservedObject var item: ResultItem
+
+    var body: some View {
+        if let text = item.savedURL != nil ? "Saved" : item.copied ? "Copied" : nil, item.bytes != nil {
+            HStack(spacing: 3) {
+                Image(systemName: "checkmark").font(.system(size: 7.5, weight: .black))
+                Text(text).font(.system(size: 9.5, weight: .bold, design: .rounded))
+            }
+            .foregroundStyle(ResultStyle.ink)
+            .padding(.horizontal, 6)
+            .frame(height: 16)
+            .background(Capsule().fill(ResultStyle.accent))
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
         }
     }
 }
