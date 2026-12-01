@@ -372,7 +372,7 @@ private struct CornerButton: View {
     }
 }
 
-/// Two rows of four: where to send it (the capture window's drawn icons) on top, what to do to it below.
+/// Two rows of five: where to send it (the capture window's drawn icons) on top, what to do to it below.
 private struct ActionGrid: View {
     @ObservedObject var item: ResultItem
     var cards: ResultCards
@@ -389,9 +389,9 @@ private struct ActionGrid: View {
     }
 
     var body: some View {
-        VStack(spacing: 9) {
-            HStack(spacing: 9) { ForEach(slots.prefix(4), id: \.self, content: button) }
-            HStack(spacing: 9) { ForEach(slots.dropFirst(4), id: \.self, content: button) }
+        VStack(spacing: 8) {
+            HStack(spacing: 6) { ForEach(slots.prefix(ResultAction.perRow), id: \.self, content: button) }
+            HStack(spacing: 6) { ForEach(slots.dropFirst(ResultAction.perRow), id: \.self, content: button) }
         }
     }
 
@@ -399,7 +399,7 @@ private struct ActionGrid: View {
         let name = action == .restore ? item.restoreLabel : action.displayName
         let label = action.key.map { "\(name)  \(String($0).uppercased())" } ?? name
         return Button { perform(action) } label: { ActionIcon(action: action, item: item) }
-            .buttonStyle(GridButtonStyle(size: 40, radius: 14, tinted: action.drawnIcon != nil))
+            .buttonStyle(GridButtonStyle(size: 38, radius: 13, tinted: action.drawnIcon != nil))
             .disabled(!isAvailable(action))
             .onHover { h in
                 if h { hint = label } else if hint == label { hint = nil }
@@ -434,7 +434,7 @@ private struct ActionIcon: View {
 
     var body: some View {
         if let icon = action.drawnIcon {
-            Image(nsImage: icon).resizable().interpolation(.high).frame(width: 27, height: 27)
+            Image(nsImage: icon).resizable().interpolation(.high).frame(width: 26, height: 26)
         } else {
             Image(systemName: action == .restore ? item.restoreSymbol : action.symbolName)
                 .font(.system(size: 13, weight: .bold))

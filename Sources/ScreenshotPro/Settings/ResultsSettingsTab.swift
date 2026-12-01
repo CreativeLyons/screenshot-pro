@@ -28,7 +28,7 @@ struct ResultsSettingsTab: View {
             }
             Section("Buttons") {
                 ForEach(0..<ResultAction.slots, id: \.self) { slot in
-                    Picker(slot < 4 ? "Top row \(slot + 1)" : "Bottom row \(slot - 3)", selection: binding(for: slot)) {
+                    Picker(slot < ResultAction.perRow ? "Top row \(slot + 1)" : "Bottom row \(slot - ResultAction.perRow + 1)", selection: binding(for: slot)) {
                         ForEach(ResultAction.allCases, id: \.self) { action in
                             Label(action.displayName, systemImage: action.symbolName).tag(action)
                         }

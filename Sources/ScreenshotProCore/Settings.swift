@@ -65,9 +65,13 @@ public enum ResultAction: String, Codable, CaseIterable, Sendable {
     case downscale, restore, compression, fitUnder, crop
 
     /// Where to send it on top, what to do to it below.
-    public static let defaultButtons: [ResultAction] = [.save, .copyText, .edit, .more,
-                                                        .downscale, .compression, .fitUnder, .crop]
-    public static let slots = 8
+    public static let defaultButtons: [ResultAction] = [.copy, .save, .copyText, .edit, .more,
+                                                        .downscale, .restore, .compression, .fitUnder, .crop]
+    public static let slots = 10
+    public static let perRow = 5
+    /// The eight-button layout that shipped without Copy, swapped for the defaults on load.
+    static let copylessButtons: [ResultAction] = [.save, .copyText, .edit, .more,
+                                                  .downscale, .compression, .fitUnder, .crop]
 
     /// The destination whose drawn icon the button shows, for the "send it" actions.
     public var destinationID: String? {
@@ -252,7 +256,7 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     public var resultCardCorner: ScreenCorner = .bottomRight
     /// Cards leave after this many seconds without the pointer on them (0 = stay until closed).
     public var resultCardHideAfterSeconds = 0
-    /// The eight buttons a card shows on hover, top row first.
+    /// The ten buttons a card shows on hover, top row first.
     public var resultCardButtons: [ResultAction] = ResultAction.defaultButtons
     /// Show a button's name above it while the pointer is on it.
     public var resultCardButtonNames = true
@@ -385,6 +389,7 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
         if editorQuickColors == [.red, .green, .blue, .yellow, .black, .white] { editorQuickColors = Palette.quickColors }
         if editorLineColor == .red { editorLineColor = Palette.red }
         if editorTextColor == .red { editorTextColor = Palette.red }
+        if resultCardButtons == ResultAction.copylessButtons { resultCardButtons = ResultAction.defaultButtons }
     }
 
     private struct AnyKey: CodingKey {

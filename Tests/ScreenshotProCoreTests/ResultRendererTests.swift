@@ -102,4 +102,11 @@ final class ResultRendererTests: XCTestCase {
         XCTAssertEqual(decoded.resultCardButtons, [.share, .crop])
         XCTAssertTrue(decoded.showResultCards)
     }
+
+    func testCopylessCardLayoutGetsCopyBack() throws {
+        let json = #"{"resultCardButtons":["save","copyText","edit","more","downscale","compression","fitUnder","crop"]}"#
+        let decoded = try JSONDecoder().decode(ScreenshotProSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.resultCardButtons.first, .copy)
+        XCTAssertEqual(decoded.resultCardButtons, ResultAction.defaultButtons)
+    }
 }
