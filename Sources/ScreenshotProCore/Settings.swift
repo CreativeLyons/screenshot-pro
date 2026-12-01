@@ -42,6 +42,60 @@ public enum HistoryStripSize: String, Codable, CaseIterable, Sendable {
     public var displayName: String { rawValue.capitalized }
 }
 
+/// A corner of the screen.
+public enum ScreenCorner: String, Codable, CaseIterable, Sendable {
+    case bottomRight, bottomLeft, topRight, topLeft
+
+    public var displayName: String {
+        switch self {
+        case .bottomRight: return "Bottom right"
+        case .bottomLeft: return "Bottom left"
+        case .topRight: return "Top right"
+        case .topLeft: return "Top left"
+        }
+    }
+
+    public var isTop: Bool { self == .topRight || self == .topLeft }
+    public var isLeft: Bool { self == .bottomLeft || self == .topLeft }
+}
+
+/// A button on the floating result card.
+public enum ResultAction: String, Codable, CaseIterable, Sendable {
+    case downscale, restore, compression, fitUnder, edit, copy, saveAs, share, showInFinder, crop
+
+    public static let defaultButtons: [ResultAction] = [.downscale, .restore, .compression, .fitUnder, .edit, .copy]
+
+    public var displayName: String {
+        switch self {
+        case .downscale: return "Downscale"
+        case .restore: return "Restore original"
+        case .compression: return "Compression"
+        case .fitUnder: return "Fit under size"
+        case .edit: return "Edit"
+        case .copy: return "Copy"
+        case .saveAs: return "Save as"
+        case .share: return "Share"
+        case .showInFinder: return "Show in Finder"
+        case .crop: return "Crop and resize"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .downscale: return "minus"
+        case .restore: return "arrow.uturn.backward"
+        case .compression: return "slider.horizontal.3"
+        case .fitUnder: return "scope"
+        case .edit: return "pencil"
+        case .copy: return "doc.on.doc"
+        case .saveAs: return "square.and.arrow.down"
+        case .share: return "square.and.arrow.up"
+        case .showInFinder: return "folder"
+        case .crop: return "crop"
+        }
+    }
+}
+
 /// The screen edge the screenshot filmstrip docks to.
 public enum HistoryStripEdge: String, Codable, CaseIterable, Sendable {
     case left, right
@@ -157,6 +211,16 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     public var clotheslineLearningMode = false
     /// The clothesline tucks itself away after this many seconds without use (0 = never).
     public var clotheslineAutoCloseSeconds = 10
+    /// After a capture is copied or saved, a floating card shows it with quick actions
+    /// (downscale, compression, fit under a size, format, crop).
+    public var showResultCards = true
+    public var resultCardCorner: ScreenCorner = .bottomRight
+    /// Cards leave after this many seconds without the pointer on them (0 = never).
+    public var resultCardAutoHideSeconds = 30
+    /// The six buttons a card shows on hover, in order.
+    public var resultCardActions: [ResultAction] = ResultAction.defaultButtons
+    /// Show a button's name above it while the pointer is on it.
+    public var resultCardButtonNames = true
 
     // MARK: Output
     public var outputFolder: String = ScreenshotProSettings.defaultOutputFolder
@@ -172,8 +236,8 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     public var avoidOverwrite = true
     /// Next value for the ${NUM} placeholder (incremented after each use).
     public var outputFileCounter = 1
-    /// Shrinks the PNG on the clipboard in the background: the plain PNG is there at once and is
-    /// swapped for the optimized one when it is ready, if nothing else was copied meanwhile.
+    /// Shrinks the PNG put on the clipboard. The clipboard holds a promise that the optimized
+    /// PNG fulfils when something first pastes it.
     public var clipboardOptimization: OptimizationLevel = .smart
     /// Optimization for PNGs written by Save, Save as and the editor (JPEGs become progressive).
     public var saveOptimization: OptimizationLevel = .smart
@@ -247,6 +311,11 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
         read("clotheslineOpen", \.clotheslineOpen)
         read("clotheslineLearningMode", \.clotheslineLearningMode)
         read("clotheslineAutoCloseSeconds", \.clotheslineAutoCloseSeconds)
+        read("showResultCards", \.showResultCards)
+        read("resultCardCorner", \.resultCardCorner)
+        read("resultCardAutoHideSeconds", \.resultCardAutoHideSeconds)
+        read("resultCardActions", \.resultCardActions)
+        read("resultCardButtonNames", \.resultCardButtonNames)
         read("outputFolder", \.outputFolder)
         read("filenamePattern", \.filenamePattern)
         read("outputFormat", \.outputFormat)

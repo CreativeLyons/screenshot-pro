@@ -79,7 +79,7 @@ final class CaptureCoordinator {
                 }
             }
         }
-        await deliver(capture)
+        await deliver(capture, showCard: mode.needsScreenRecording)
     }
 
     /// Runs one destination for `capture` outside a capture (the recent screenshots strip),
@@ -110,10 +110,23 @@ final class CaptureCoordinator {
 
     /// Sends `capture` to the chosen destinations: non-editor ones first in priority order,
     /// the editor last.
-    private func deliver(_ capture: Capture) async {
+    /// With `showCard`, a floating result card follows once the capture is on the clipboard or
+    /// saved (not when it only went to the editor).
+    private func deliver(_ capture: Capture, showCard: Bool = false) async {
         guard let destinations = await chooseDestinations(for: capture) else { return }
+        var savedURL: URL?
+        var copied = showCard && store.settings.autoCopyToClipboard
         for destination in destinations {
-            await send(capture, to: destination)
+            let result = await send(capture, to: destination)
+            guard case .exported(let url, _)? = result else { continue }
+            if destination.id == DestinationID.clipboard { copied = true }
+            if destination.id == DestinationID.file || destination.id == DestinationID.saveAs, let url,
+               ImageFormat(fileExtension: url.pathExtension).map(ResultRenderer.formats.contains) == true {
+                savedURL = url
+            }
+        }
+        if showCard, copied || savedURL != nil {
+            ResultCards.shared.show(capture, savedURL: savedURL, onClipboard: copied)
         }
     }
 
@@ -124,12 +137,13 @@ final class CaptureCoordinator {
         await send(capture, to: destination)
     }
 
-    private func send(_ capture: Capture, to destination: CaptureDestination) async {
+    @discardableResult
+    private func send(_ capture: Capture, to destination: CaptureDestination) async -> ExportResult? {
         if destination.id == DestinationID.ocr {
             await exportText(capture, to: destination)
-        } else {
-            await export(capture, to: destination)
+            return nil
         }
+        return await export(capture, to: destination)
     }
 
     /// Copy Text has no window and takes a moment: a HUD shows it reading and then the result,

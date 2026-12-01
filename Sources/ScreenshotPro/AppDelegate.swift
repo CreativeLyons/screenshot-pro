@@ -32,6 +32,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        if let directory = ResultCardsPreview.directory {
+            ResultCardsPreview.start(in: directory)
+            return
+        }
+
         StandardDestinations.registerAll(in: .shared)
         DestinationRegistry.shared.register(EditorDestination())
         Editor.settingsHandler = { SettingsWindowController.shared.show() }
@@ -43,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HistoryStrip.openHandler = { capture in
             await CaptureCoordinator.shared.reopen(capture)
         }
+        ResultCards.editHandler = { capture in Editor.open(capture) }
         statusMenu = StatusMenuController()
         HistoryStrip.restore()
         Clothesline.restore()

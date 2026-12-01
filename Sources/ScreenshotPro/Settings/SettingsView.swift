@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The Settings tabs, so a tab can be selected from code.
 enum SettingsTabID: String, CaseIterable {
-    case general, hotkeys, capture, output, destinations, editor, printing
+    case general, hotkeys, capture, output, results, destinations, editor, printing
 }
 
 /// The selected Settings tab.
@@ -31,6 +31,9 @@ struct SettingsView: View {
             OutputSettingsTab()
                 .tabItem { Label("Output", systemImage: "folder") }
                 .tag(SettingsTabID.output)
+            ResultsSettingsTab()
+                .tabItem { Label("Results", systemImage: "rectangle.stack") }
+                .tag(SettingsTabID.results)
             DestinationsSettingsTab()
                 .tabItem { Label("Destinations", systemImage: "arrow.up.right.square") }
                 .tag(SettingsTabID.destinations)
