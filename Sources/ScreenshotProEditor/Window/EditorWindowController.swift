@@ -19,6 +19,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     let quickColors = QuickColorBar()
     let statusBar = StatusBar()
     let dragOut = DragOutView()
+    /// The toolbar's Copy button, so a ⌘C copy can flash it too.
+    weak var toolbarCopyButton: ToolbarIconButton?
+    weak var toolbarSaveButton: ToolbarIconButton?
     let windowUndoManager = UndoManager()
     /// Closing proceeds without asking (after Save or Don't Save).
     var closeConfirmed = false
@@ -102,6 +105,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         ])
 
         palette.onSelect = { [weak self] tool in self?.selectTool(tool) }
+        statusBar.saveButton.target = self
+        statusBar.saveButton.action = #selector(editorSave(_:))
+        statusBar.copyButton.target = self
+        statusBar.copyButton.action = #selector(editorCopyToClipboard(_:))
         statusBar.onZoom = { [weak self] z in
             guard let self else { return }
             if let z { canvas.setZoom(z) } else { canvas.zoomToFit() }
@@ -136,7 +143,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let visible = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let doc = session.document
         let imagePoints = CGSize(width: doc.size.width / doc.scale, height: doc.size.height / doc.scale)
-        let chrome = CGSize(width: 18, height: 34 + 24 + 2 + 18)
+        let chrome = CGSize(width: 18, height: 34 + StatusBar.height + 2 + 18)
         let titleAndToolbar: CGFloat = 80
         let available = CGSize(width: visible.width - chrome.width,
                                height: visible.height - chrome.height - titleAndToolbar)
@@ -211,9 +218,17 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         content.counterStart = session.document.counterStart
         propertiesBar.update(content)
         shownFields = Set(content.fields)
-        let canColor = shownFields.contains(.lineColor) || shownFields.contains(.fillColor)
-        let current = shownFields.contains(.lineColor) ? content.style.lineColor : content.style.fillColor
-        quickColors.show(current: current, enabled: canColor)
+        // With nothing to color (the select tool, nothing selected) the dots still pick the pen
+        // color for the next shape, so a color can be chosen before the tool.
+        let current: RGBAColor
+        if shownFields.contains(.lineColor) {
+            current = content.style.lineColor
+        } else if shownFields.contains(.fillColor) {
+            current = content.style.fillColor
+        } else {
+            current = session.toolDefaults.style(for: .arrow, settings: settings).lineColor
+        }
+        quickColors.show(current: current, enabled: canvas.tool != .crop)
     }
 
     /// A quick color sets the line color, or the fill when asked (Option) or when there is no line.
@@ -221,7 +236,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let field: ElementField
         if (fill || !shownFields.contains(.lineColor)) && shownFields.contains(.fillColor) {
             field = .fillColor
-        } else if shownFields.contains(.lineColor) {
+        } else if shownFields.contains(.lineColor) || shownFields.isEmpty {
             field = .lineColor
         } else {
             return
@@ -294,6 +309,8 @@ extension EditorWindowController: CanvasViewDelegate {
     func canvasContextMenu(_ canvas: CanvasView) -> NSMenu? { contextMenu() }
 
     func canvas(_ canvas: CanvasView, showMessage message: String) { showMessage(message) }
+
+    func canvas(_ canvas: CanvasView, pickQuickColor digit: Int) { quickColors.pick(digit: digit) }
 
     func canvas(_ canvas: CanvasView, insertImages images: [CGImage], at point: CGPoint) {
         insertImages(images, at: point)

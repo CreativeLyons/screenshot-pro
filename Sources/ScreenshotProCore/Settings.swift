@@ -179,8 +179,16 @@ public enum Palette {
     public static let pink = hex(0xF783AC)
     public static let ink = hex(0x1E1E1E)
 
-    /// The editor toolbar's quick colors.
-    public static let quickColors = [red, orange, yellow, green, blue, violet, ink, RGBAColor.white]
+    /// The first Excalidraw quick colors, kept to move unchanged settings to the new set.
+    public static let quickColorsV1 = [red, orange, yellow, green, blue, violet, ink, RGBAColor.white]
+
+    /// Lighter, pastel-leaning open-color shades for annotations: still bright enough to read
+    /// on a busy screenshot. Number keys 1...9 and 0 pick the first ten.
+    public static let pastelRed = hex(0xFF8787)
+    public static let quickColors = [
+        pastelRed, hex(0xFFA94D), hex(0xFFD43B), hex(0x69DB7C), hex(0x38D9A9), hex(0x4DABF7),
+        hex(0x748FFC), hex(0xB197FC), hex(0xF783AC), ink, hex(0x868E96), RGBAColor.white,
+    ]
 }
 
 /// Every user preference. Stored as one JSON blob in UserDefaults, so adding a field only needs
@@ -290,13 +298,13 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
     }
 
     // MARK: Editor
-    public var editorLineColor: RGBAColor = Palette.red
+    public var editorLineColor: RGBAColor = Palette.pastelRed
     public var editorFillColor: RGBAColor = .clear
     public var editorLineThickness: Double = 2
     public var editorShadow = true
     public var editorFontName = "Helvetica Neue"
     public var editorFontSize: Double = 18
-    public var editorTextColor: RGBAColor = Palette.red
+    public var editorTextColor: RGBAColor = Palette.pastelRed
     /// Quick colors shown in the editor toolbar.
     public var editorQuickColors: [RGBAColor] = Palette.quickColors
     /// Pixel amount for Image > Expand Canvas (100...1000).
@@ -386,9 +394,11 @@ public struct ScreenshotProSettings: Codable, Equatable, Sendable {
         read("printFooter", \.printFooter)
         // The first palette was pure red, green, blue...: settings still holding those defaults
         // move to the softer Excalidraw palette. Colors the user picked are kept.
-        if editorQuickColors == [.red, .green, .blue, .yellow, .black, .white] { editorQuickColors = Palette.quickColors }
-        if editorLineColor == .red { editorLineColor = Palette.red }
-        if editorTextColor == .red { editorTextColor = Palette.red }
+        if editorQuickColors == [.red, .green, .blue, .yellow, .black, .white] || editorQuickColors == Palette.quickColorsV1 {
+            editorQuickColors = Palette.quickColors
+        }
+        if editorLineColor == .red || editorLineColor == Palette.red { editorLineColor = Palette.pastelRed }
+        if editorTextColor == .red || editorTextColor == Palette.red { editorTextColor = Palette.pastelRed }
         if resultCardButtons == ResultAction.copylessButtons { resultCardButtons = ResultAction.defaultButtons }
     }
 

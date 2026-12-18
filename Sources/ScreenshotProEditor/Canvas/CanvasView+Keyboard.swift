@@ -42,6 +42,9 @@ extension CanvasView: NSTextViewDelegate {
                 let unchanged = tool == newTool
                 tool = newTool
                 if unchanged { delegate?.canvasDidChangeTool(self) }
+            } else if flags.isEmpty, let key = event.charactersIgnoringModifiers, key.count == 1,
+                      let digit = Int(key) {
+                delegate?.canvas(self, pickQuickColor: digit)
             } else {
                 super.keyDown(with: event)
             }

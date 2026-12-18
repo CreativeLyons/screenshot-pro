@@ -14,7 +14,7 @@ final class CoreTests: XCTestCase {
         old.editorLineColor = .red
         let migrated = try JSONDecoder().decode(ScreenshotProSettings.self, from: JSONEncoder().encode(old))
         XCTAssertEqual(migrated.editorQuickColors, Palette.quickColors)
-        XCTAssertEqual(migrated.editorLineColor, Palette.red)
+        XCTAssertEqual(migrated.editorLineColor, Palette.pastelRed)
         var picked = ScreenshotProSettings()
         picked.editorQuickColors = [.black, .white]
         let kept = try JSONDecoder().decode(ScreenshotProSettings.self, from: JSONEncoder().encode(picked))

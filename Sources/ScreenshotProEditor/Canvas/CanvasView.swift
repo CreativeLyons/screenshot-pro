@@ -11,6 +11,8 @@ protocol CanvasViewDelegate: AnyObject {
     func canvasApplyCrop(_ canvas: CanvasView)
     func canvasContextMenu(_ canvas: CanvasView) -> NSMenu?
     func canvas(_ canvas: CanvasView, showMessage message: String)
+    /// Number keys 1...9 and 0 pick a quick color.
+    func canvas(_ canvas: CanvasView, pickQuickColor digit: Int)
     func canvas(_ canvas: CanvasView, insertImages images: [CGImage], at point: CGPoint)
 }
 

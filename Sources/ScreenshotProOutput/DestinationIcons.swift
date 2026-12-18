@@ -5,15 +5,16 @@ import ScreenshotProCore
 /// disk, a scanned page, a cup of markers and a "more" disc. Each shape is lit on its left half
 /// and a shade darker on its right, for a simple folded-paper look.
 @MainActor
-enum DestinationIcons {
+public enum DestinationIcons {
     /// The icon for a destination id at `side` points, or nil when there is no drawn icon.
-    static func image(for id: String, side: CGFloat = 48) -> NSImage? {
+    public static func image(for id: String, side: CGFloat = 48) -> NSImage? {
         let draw: ((CGFloat) -> Void)?
         switch id {
         case DestinationID.clipboard: draw = clipboard
         case DestinationID.file, DestinationID.saveAs: draw = floppy
         case DestinationID.ocr: draw = scannedPage
         case DestinationID.editor: draw = markerCup
+        case DestinationID.share: draw = shareTray
         default: draw = nil
         }
         guard let draw else { return nil }
@@ -21,7 +22,7 @@ enum DestinationIcons {
     }
 
     /// The "More" button's icon.
-    static func more(side: CGFloat = 48) -> NSImage { make(side: side, moreDisc) }
+    public static func more(side: CGFloat = 48) -> NSImage { make(side: side, moreDisc) }
 
     // MARK: Drawing
 
@@ -155,6 +156,28 @@ enum DestinationIcons {
                 fill(NSBezierPath(ovalIn: CGRect(x: c.x - 2.2, y: c.y - 2.2, width: 4.4, height: 4.4)), 0xF4F5F6, shade: false)
             }
         }
+    }
+
+    /// Share: a blue tray with a white page and a coral arrow flying up out of it.
+    private static func shareTray(_ k: CGFloat) {
+        fill(rect(13, 16, 22, 20, r: 2), 0xFAFAFA)
+        fill(rect(17, 22, 14, 2.2, r: 1.1), 0xB8BEC4, shade: false)
+        fill(rect(17, 27, 10, 2.2, r: 1.1), 0xB8BEC4, shade: false)
+        let tray = NSBezierPath()
+        tray.move(to: CGPoint(x: 6, y: 26))
+        tray.line(to: CGPoint(x: 13, y: 26))
+        tray.line(to: CGPoint(x: 13, y: 34))
+        tray.line(to: CGPoint(x: 35, y: 34))
+        tray.line(to: CGPoint(x: 35, y: 26))
+        tray.line(to: CGPoint(x: 42, y: 26))
+        tray.line(to: CGPoint(x: 42, y: 40))
+        tray.appendArc(from: CGPoint(x: 42, y: 44), to: CGPoint(x: 38, y: 44), radius: 4)
+        tray.line(to: CGPoint(x: 10, y: 44))
+        tray.appendArc(from: CGPoint(x: 6, y: 44), to: CGPoint(x: 6, y: 40), radius: 4)
+        tray.close()
+        fill(tray, 0x4A8FE0)
+        fill(rect(21.5, 8, 5, 18, r: 2.5), 0xFF7A59)
+        fill(polygon([CGPoint(x: 14, y: 13), CGPoint(x: 24, y: 2), CGPoint(x: 34, y: 13)]), 0xFF7A59)
     }
 
     /// More: a grey disc with three dots.

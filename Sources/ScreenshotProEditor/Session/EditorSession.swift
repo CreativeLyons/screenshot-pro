@@ -243,6 +243,10 @@ final class EditorSession {
     func setStyle(_ field: ElementField, toolType: ElementType?, settings: ScreenshotProSettings,
                   _ change: @escaping (inout ElementStyle) -> Void) {
         let targets = selectedElements.filter { ElementField.fields(for: $0.type, style: $0.style).contains(field) }
+        // One pen color, as in Excalidraw: the line color carries across the drawing tools.
+        if field == .lineColor {
+            for type in ElementType.sharedPenColor { toolDefaults.remember(type, settings: settings, change: change) }
+        }
         if targets.isEmpty {
             if let toolType { toolDefaults.remember(toolType, settings: settings, change: change) }
             onChange?()

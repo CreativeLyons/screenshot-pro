@@ -7,6 +7,9 @@ import ImageIO
 enum ElementType: String, Codable, CaseIterable, Sendable {
     case rectangle, ellipse, line, arrow, freehand, marker, text, speechBubble, counter, highlight, obfuscate, image
 
+    /// Types that share one line color: picking a color for one picks it for all of them.
+    static let sharedPenColor: [ElementType] = [.rectangle, .ellipse, .line, .arrow, .freehand, .text]
+
     var displayName: String {
         switch self {
         case .rectangle: return "Rectangle"

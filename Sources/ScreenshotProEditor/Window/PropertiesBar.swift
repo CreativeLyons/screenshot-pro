@@ -41,8 +41,8 @@ final class PropertiesBar: NSView {
     private let cropGroup = NSStackView()
 
     private let thickness = NumberControl(label: "Line", min: 0, max: 100, tooltip: "Line thickness")
-    private let lineColor = ColorControl(label: "Color")
-    private let fillColor = ColorControl(label: "Fill")
+    private let lineColor = ColorControl(label: "Color", kind: .stroke)
+    private let fillColor = ColorControl(label: "Fill", kind: .fill)
     private let shadowBox = NSButton(checkboxWithTitle: "Shadow", target: nil, action: nil)
     private let sketchyBox = NSButton(checkboxWithTitle: "Hand-drawn", target: nil, action: nil)
     private let cycleBox = NSButton(checkboxWithTitle: "Rainbow numbers", target: nil, action: nil)

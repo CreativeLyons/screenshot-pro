@@ -66,50 +66,6 @@ final class NumberControl: NSStackView {
     }
 }
 
-/// A small label plus a color well.
-@MainActor
-final class ColorControl: NSStackView {
-    let label: NSTextField
-    let well = NSColorWell(style: .minimal)
-    var onChange: ((RGBAColor) -> Void)?
-
-    init(label text: String) {
-        label = NSTextField(labelWithString: text)
-        super.init(frame: .zero)
-        orientation = .horizontal
-        spacing = 3
-        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        well.widthAnchor.constraint(equalToConstant: 34).isActive = true
-        well.heightAnchor.constraint(equalToConstant: 20).isActive = true
-        well.target = self
-        well.action = #selector(changed)
-        well.supportsAlpha = true
-        addArrangedSubview(label)
-        addArrangedSubview(well)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    private var settingColor = false
-
-    var color: RGBAColor {
-        get { RGBAColor(well.color) }
-        set {
-            guard RGBAColor(well.color) != newValue else { return }
-            // An active well updates the color panel, which may echo the change back.
-            settingColor = true
-            well.color = newValue.nsColor
-            settingColor = false
-        }
-    }
-
-    @objc private func changed() {
-        guard !settingColor else { return }
-        onChange?(RGBAColor(well.color))
-    }
-}
-
 extension RGBAColor {
     init(_ color: NSColor) {
         let c = color.usingColorSpace(.sRGB) ?? color.usingColorSpace(.genericRGB) ?? .black

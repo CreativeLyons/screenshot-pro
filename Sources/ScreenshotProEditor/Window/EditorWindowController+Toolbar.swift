@@ -31,26 +31,32 @@ extension EditorWindowController: NSToolbarDelegate, NSToolbarItemValidation {
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        func button(_ label: String, _ symbol: String, _ action: Selector) -> NSToolbarItem {
+        func button(_ label: String, _ symbol: String, _ action: Selector, colorIcon: NSImage? = nil) -> NSToolbarItem {
             // A real button view, not a borderless item image, so it shows hover and press.
             let item = ValidatedToolbarItem(itemIdentifier: id)
             item.label = label
             item.paletteLabel = label
             item.toolTip = label
-            let b = ToolbarIconButton(symbol: symbol, label: label, target: self, action: action)
+            let b = colorIcon.map { ToolbarIconButton(colorIcon: $0, label: label, target: self, action: action) }
+                ?? ToolbarIconButton(symbol: symbol, label: label, target: self, action: action)
             b.toolTip = label
+            if action == #selector(editorCopyToClipboard(_:)) { toolbarCopyButton = b }
+            if action == #selector(editorSave(_:)) { toolbarSaveButton = b }
             item.view = b
             item.validator = { [weak self] in self?.validate(action: action) ?? false }
             let menuItem = NSMenuItem(title: label, action: action, keyEquivalent: "")
             menuItem.target = self
-            menuItem.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+            menuItem.image = colorIcon ?? NSImage(systemSymbolName: symbol, accessibilityDescription: label)
             item.menuFormRepresentation = menuItem
             return item
         }
         switch id {
-        case Item.save: return button("Save", "square.and.arrow.down", #selector(editorSave(_:)))
-        case Item.copy: return button("Copy to Clipboard", "doc.on.clipboard", #selector(editorCopyToClipboard(_:)))
-        case Item.share: return button("Share", "square.and.arrow.up", #selector(editorShare(_:)))
+        case Item.save: return button("Save", "square.and.arrow.down", #selector(editorSave(_:)),
+                                      colorIcon: DestinationIcons.image(for: DestinationID.file, side: 24))
+        case Item.copy: return button("Copy to Clipboard", "doc.on.clipboard", #selector(editorCopyToClipboard(_:)),
+                                     colorIcon: DestinationIcons.image(for: DestinationID.clipboard, side: 24))
+        case Item.share: return button("Share", "square.and.arrow.up", #selector(editorShare(_:)),
+                                       colorIcon: DestinationIcons.image(for: DestinationID.share, side: 24))
         case Item.tools:
             let item = NSToolbarItem(itemIdentifier: id)
             item.label = "Tools"

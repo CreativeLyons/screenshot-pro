@@ -94,11 +94,22 @@ extension EditorWindowController {
     }
 
     @objc func editorSave(_ sender: Any?) {
-        Task { if await save() { (sender as? ToolbarIconButton)?.flashDone() } }
+        canvas.finishTextEditing(commit: true)
+        Task {
+            guard await save() else { return }
+            toolbarSaveButton?.flashDone()
+            statusBar.saveButton.flashDone()
+        }
     }
     @objc func editorSaveAs(_ sender: Any?) { Task { await export(to: DestinationID.saveAs) } }
     @objc func editorCopyToClipboard(_ sender: Any?) {
-        Task { if await export(to: DestinationID.clipboard) { (sender as? ToolbarIconButton)?.flashDone() } }
+        canvas.finishTextEditing(commit: true)
+        Task {
+            guard await export(to: DestinationID.clipboard) else { return }
+            toolbarCopyButton?.flashDone()
+            statusBar.copyButton.flashDone()
+            showMessage("Copied. Paste it anywhere with ⌘V")
+        }
     }
     @objc func editorPrint(_ sender: Any?) { Task { await export(to: DestinationID.printer) } }
     @objc func editorMail(_ sender: Any?) { Task { await export(to: DestinationID.mail) } }

@@ -30,7 +30,9 @@ extension EditorWindowController: NSMenuItemValidation {
         switch action {
         case #selector(undo(_:)): return !editing && windowUndoManager.canUndo
         case #selector(redo(_:)): return !editing && windowUndoManager.canRedo
-        case #selector(cut(_:)), #selector(copy(_:)), #selector(delete(_:)), #selector(editorDuplicate(_:)):
+        case #selector(copy(_:)):
+            return !editing && (hasSelection || isDestinationAvailable(DestinationID.clipboard))
+        case #selector(cut(_:)), #selector(delete(_:)), #selector(editorDuplicate(_:)):
             return !editing && hasSelection
         case #selector(paste(_:)):
             let pb = NSPasteboard.general
@@ -80,7 +82,10 @@ extension EditorWindowController: NSMenuItemValidation {
         windowUndoManager.redo()
     }
 
-    @objc func copy(_ sender: Any?) { writeSelectionToPasteboard() }
+    /// ⌘C copies the selected elements; with nothing selected it copies the finished image.
+    @objc func copy(_ sender: Any?) {
+        if session.selection.isEmpty { editorCopyToClipboard(sender) } else { writeSelectionToPasteboard() }
+    }
 
     @objc func cut(_ sender: Any?) {
         guard writeSelectionToPasteboard() else { return }

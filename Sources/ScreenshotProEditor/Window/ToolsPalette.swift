@@ -1,4 +1,5 @@
 import AppKit
+import ScreenshotProOutput
 import ScreenshotProCore
 
 /// The row of drawing tools in the editor's toolbar, in small groups.
@@ -77,6 +78,17 @@ final class ToolbarIconButton: NSButton {
     private var baseImage: NSImage?
     private var flashGeneration = 0
     private var flashing = false
+
+    /// A full-color icon instead of a symbol, dimmed rather than tinted when disabled.
+    private var isColorIcon = false
+
+    convenience init(colorIcon: NSImage, label: String, target: AnyObject?, action: Selector) {
+        self.init(symbol: "questionmark", label: label, target: target, action: action)
+        isColorIcon = true
+        image = colorIcon
+        baseImage = colorIcon
+        updateLook()
+    }
 
     init(symbol: String, label: String, target: AnyObject?, action: Selector) {
         super.init(frame: NSRect(origin: .zero, size: Self.size))
@@ -158,6 +170,7 @@ final class ToolbarIconButton: NSButton {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = wash?.cgColor
         }
+        alphaValue = isColorIcon && !isEnabled && !flashing ? 0.4 : 1
         if flashing {
             contentTintColor = .systemGreen
         } else if !isEnabled {
@@ -198,25 +211,22 @@ final class QuickColorBar: NSView {
         self.colors = colors
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for (i, c) in colors.enumerated() {
-            let b = NSButton(image: c.swatch(size: 13), target: self, action: #selector(picked(_:)))
-            b.isBordered = false
-            b.imagePosition = .imageOnly
+            let b = SwatchButton(color: c, side: 20)
+            b.target = self
+            b.action = #selector(picked(_:))
             b.tag = i
-            b.toolTip = "Line color (Option-click: fill color)"
-            b.wantsLayer = true
-            b.layer?.cornerRadius = 6
-            b.widthAnchor.constraint(equalToConstant: 22).isActive = true
-            b.heightAnchor.constraint(equalToConstant: 26).isActive = true
+            let key = i < 9 ? " (key \(i + 1))" : i == 9 ? " (key 0)" : ""
+            b.toolTip = "\(ExcalidrawColors.name(of: c) ?? "#" + c.hexString)\(key). Option-click: fill"
             stack.addArrangedSubview(b)
         }
     }
 
     /// Rings the dot of `color`, if it is one of the quick colors; nil disables the dots.
     func show(current color: RGBAColor?, enabled: Bool) {
-        for case let b as NSButton in stack.arrangedSubviews {
-            let match = enabled && colors.indices.contains(b.tag) && colors[b.tag] == color
-            b.layer?.backgroundColor = match ? NSColor.systemGreen.withAlphaComponent(0.28).cgColor : nil
+        for case let b as SwatchButton in stack.arrangedSubviews {
+            b.isSelected = enabled && b.color == color
             b.isEnabled = enabled
+            b.alphaValue = enabled ? 1 : 0.45
         }
     }
 
@@ -234,6 +244,13 @@ final class QuickColorBar: NSView {
         return item
     }
 
+    /// The quick color for number key `digit` (1...9, then 0 for the tenth).
+    func pick(digit: Int) {
+        let i = digit == 0 ? 9 : digit - 1
+        guard colors.indices.contains(i) else { return }
+        onPick?(colors[i], false)
+    }
+
     @objc private func picked(_ sender: Any) {
         guard let tag = (sender as? NSButton)?.tag ?? (sender as? NSMenuItem)?.tag,
               colors.indices.contains(tag) else { return }
@@ -247,7 +264,12 @@ final class StatusBar: NSView {
     let sizeLabel = NSTextField(labelWithString: "")
     let messageLabel = NSTextField(labelWithString: "")
     let zoomPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    let saveButton = BigActionButton(title: "Save", shortcut: "⌘S", destination: DestinationID.file,
+                                     doneTitle: "Saved", help: "Save the image (⌘S)")
+    let copyButton = BigActionButton(title: "Copy", shortcut: "⌘C", destination: DestinationID.clipboard,
+                                     doneTitle: "Copied", help: "Copy the image to the clipboard (⌘C)")
     var onZoom: ((CGFloat?) -> Void)?
+    nonisolated static let height: CGFloat = 44
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -267,17 +289,17 @@ final class StatusBar: NSView {
         zoomPopup.addItem(withTitle: "Zoom to Fit")
         zoomPopup.target = self
         zoomPopup.action = #selector(zoomChosen)
-        let stack = NSStackView(views: [sizeLabel, messageLabel, zoomPopup])
+        let stack = NSStackView(views: [sizeLabel, messageLabel, zoomPopup, saveButton, copyButton])
         stack.orientation = .horizontal
         stack.spacing = 12
-        stack.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 6)
+        stack.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 8)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            heightAnchor.constraint(equalToConstant: 24),
+            heightAnchor.constraint(equalToConstant: Self.height),
         ])
     }
 
@@ -317,5 +339,53 @@ final class CenteringClipView: NSClipView {
         if rect.width > doc.frame.width { rect.origin.x = (doc.frame.width - rect.width) / 2 }
         if rect.height > doc.frame.height { rect.origin.y = (doc.frame.height - rect.height) / 2 }
         return rect
+    }
+}
+
+/// A big button at the bottom right (Save, Copy): a colored destination icon, a title and its
+/// shortcut. `flashDone()` shows the done title with a green check for a moment.
+@MainActor
+final class BigActionButton: NSButton {
+    private var generation = 0
+    private let normalTitle: String
+    private let doneTitle: String
+    private let icon: NSImage?
+
+    init(title: String, shortcut: String, destination: String, doneTitle: String, help: String) {
+        normalTitle = "\(title)  \(shortcut)"
+        self.doneTitle = doneTitle
+        icon = DestinationIcons.image(for: destination, side: 20)
+        super.init(frame: .zero)
+        bezelStyle = .push
+        controlSize = .large
+        bezelColor = .controlAccentColor
+        image = icon
+        imagePosition = .imageLeading
+        imageHugsTitle = true
+        font = .systemFont(ofSize: 13, weight: .semibold)
+        self.title = normalTitle
+        toolTip = help
+        setAccessibilityLabel(help)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    func flashDone() {
+        generation += 1
+        let current = generation
+        title = doneTitle
+        image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: doneTitle)?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .semibold)
+                .applying(.init(paletteColors: [.white, .systemGreen])))
+        bezelColor = .systemGreen
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
+            guard let self, self.generation == current else { return }
+            self.title = self.normalTitle
+            self.image = self.icon
+            self.bezelColor = .controlAccentColor
+        }
     }
 }
