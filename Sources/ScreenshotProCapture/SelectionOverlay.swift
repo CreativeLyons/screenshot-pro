@@ -39,6 +39,10 @@ final class SelectionOverlay: OverlayInputHandler {
     private var keyboardSelecting = false
     /// True between an accepted (armed) mouse down and its mouse up.
     private var pressAccepted = false
+    /// Set when a mouse up arrived while the left button was still physically held (macOS can
+    /// send one when focus or activation changes mid-drag). The drag then continues on the
+    /// modifier timer, which tracks the pointer and finishes only on the real release.
+    private var awaitingRealRelease = false
     /// Polls the hardware Shift state while the overlay lacks key focus (flagsChanged only
     /// reaches the key window). Edge-triggered, so delivered events are not overridden.
     private var modifierTimer: Timer?
@@ -92,18 +96,25 @@ final class SelectionOverlay: OverlayInputHandler {
         focusPanel(under: state.cursor)
         state.mode.cursor.push()
         keys.start([.escape, .enter, .keypadEnter, .space]) { [weak self] key in self?.handleGrabbed(key) }
-        modifierTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pollModifiers() }
+        modifierTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.pollModifiers()
+                self?.pollHeldDrag()
+            }
         }
 
         // The release of a button still held from the triggering click arrives without an
         // accepted press, so it is ignored.
         shownAt = Date()
+        DragLog.note("overlay shown mode=\(state.mode) panels=\(panels.count) active=\(NSApp.isActive)")
     }
 
     private func finish(_ outcome: Outcome) {
         guard let continuation else { return }
+        DragLog.note("finish \(outcome) mouseSelecting=\(mouseSelecting) awaiting=\(awaitingRealRelease) "
+                     + "pressAccepted=\(pressAccepted)\n" + Thread.callStackSymbols.prefix(6).joined(separator: "\n"))
         self.continuation = nil
+        awaitingRealRelease = false
         if SelectionOverlay.active === self { SelectionOverlay.active = nil }
         keys.stop()
         modifierTimer?.invalidate()
@@ -233,7 +244,9 @@ final class SelectionOverlay: OverlayInputHandler {
     }
 
     func overlayMouseDown(at point: CGPoint) {
+        awaitingRealRelease = false
         pressAccepted = isArmed
+        DragLog.note("press accepted=\(pressAccepted) mode=\(state.mode) sinceShown=\(Date().timeIntervalSince(shownAt))")
         guard pressAccepted else { return }
         state.cursor = point
         if state.mode == .region {
@@ -245,13 +258,22 @@ final class SelectionOverlay: OverlayInputHandler {
     }
 
     func overlayMouseDragged(to point: CGPoint) {
-        guard pressAccepted else { return }
+        guard pressAccepted || awaitingRealRelease else { return }
         state.cursor = point
         redraw()
     }
 
     func overlayMouseUp(at point: CGPoint) {
         guard pressAccepted else { return }
+        // Only a real release ends a region drag: ignore a mouse up that arrives while the
+        // button is still held, and let pollHeldDrag finish it when the button goes up.
+        if state.mode == .region, mouseSelecting, Self.leftButtonHeld {
+            DragLog.note("early mouseUp ignored: button still held")
+            awaitingRealRelease = true
+            state.cursor = currentMouseLocation()
+            redraw()
+            return
+        }
         pressAccepted = false
         state.cursor = point
         switch state.mode {
@@ -268,11 +290,35 @@ final class SelectionOverlay: OverlayInputHandler {
     /// Right click (also Control-click and other buttons) is the escape hatch for a capture
     /// started by accident: it cancels at once, also mid-drag and before the overlay is armed.
     func overlayRightMouseDown() {
+        DragLog.note("right/other/control click: cancel")
         finish(.cancelled)
     }
 
     func overlayModifiersChanged(_ flags: NSEvent.ModifierFlags) {
         setMagnifierHeld(flags.contains(.shift))
+    }
+
+    private static var leftButtonHeld: Bool { NSEvent.pressedMouseButtons & 1 != 0 }
+
+    /// Follows the pointer after an early mouse up and completes the region on the real release.
+    private func pollHeldDrag() {
+        guard awaitingRealRelease, continuation != nil else { return }
+        let point = currentMouseLocation()
+        if Self.leftButtonHeld {
+            if point != state.cursor {
+                state.cursor = point
+                redraw()
+            }
+            return
+        }
+        awaitingRealRelease = false
+        pressAccepted = false
+        DragLog.note("real release seen by poll")
+        state.cursor = point
+        guard state.mode == .region, mouseSelecting, let start = anchor else { return }
+        mouseSelecting = false
+        anchor = nil
+        completeRegion(from: start, to: point)
     }
 
     private func pollModifiers() {
@@ -291,7 +337,9 @@ final class SelectionOverlay: OverlayInputHandler {
     func overlayKeyDown(_ event: NSEvent) {
         let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
         switch Int(event.keyCode) {
-        case kVK_Escape: finish(.cancelled)
+        case kVK_Escape:
+            DragLog.note("keyDown Escape")
+            finish(.cancelled)
         case kVK_Return, kVK_ANSI_KeypadEnter: handleGrabbed(.enter)
         case kVK_Space: handleGrabbed(.space)
         case kVK_LeftArrow: movePointer(dx: -step, dy: 0)
@@ -308,6 +356,7 @@ final class SelectionOverlay: OverlayInputHandler {
     /// Esc, Enter and Space arrive here from the key grabber or from keyDown.
     private func handleGrabbed(_ key: OverlayKeyGrabber.Key) {
         guard continuation != nil else { return }
+        DragLog.note("grabbed key \(key)")
         switch key {
         case .escape:
             finish(.cancelled)

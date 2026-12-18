@@ -240,6 +240,7 @@ final class OverlayView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        DragLog.event("mouseDown", event, window: window)
         // Control-click is a right click: cancel.
         if event.modifierFlags.contains(.control) {
             handler?.overlayRightMouseDown()
@@ -249,18 +250,22 @@ final class OverlayView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        DragLog.event("mouseDragged", event, window: window)
         handler?.overlayMouseDragged(to: quartzLocation(of: event))
     }
 
     override func mouseUp(with event: NSEvent) {
+        DragLog.event("mouseUp", event, window: window)
         handler?.overlayMouseUp(at: quartzLocation(of: event))
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        DragLog.event("rightMouseDown", event, window: window)
         handler?.overlayRightMouseDown()
     }
 
     override func otherMouseDown(with event: NSEvent) {
+        DragLog.event("otherMouseDown", event, window: window)
         handler?.overlayRightMouseDown()
     }
 

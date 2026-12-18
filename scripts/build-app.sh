@@ -6,9 +6,10 @@
 #   SIGN_IDENTITY="Apple Development: ..." scripts/build-app.sh
 #
 # Signing: a stable identity keeps the Screen Recording permission across rebuilds
-# (macOS ties the grant to the code signature). The first "Apple Development" identity
-# in the keychain is used when SIGN_IDENTITY is unset; ad hoc ("-") is the fallback,
-# which means re-granting Screen Recording after every rebuild.
+# (macOS ties the grant to the code signature). When SIGN_IDENTITY is unset, the first
+# "Apple Development" identity in the keychain is used, then the self-signed
+# "Screenshot Pro Local Signing" certificate (it need not be trusted to sign); ad hoc
+# ("-") is the fallback, which means re-granting Screen Recording after every rebuild.
 #
 # The bundle is updated in place (no deletes), so files removed from Resources/ linger
 # in build/ until you clear that folder yourself.
@@ -35,6 +36,10 @@ fi
 if [ -z "${SIGN_IDENTITY:-}" ]; then
     SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
         | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | head -1)"
+fi
+LOCAL_IDENTITY="Screenshot Pro Local Signing"
+if [ -z "$SIGN_IDENTITY" ] && security find-identity -p codesigning 2>/dev/null | grep -q "\"$LOCAL_IDENTITY\""; then
+    SIGN_IDENTITY="$LOCAL_IDENTITY"
 fi
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
